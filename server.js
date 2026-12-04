@@ -243,7 +243,8 @@ const { seedCommands } = require('./routes/api/commands');
 seedCommands();
 
 const PORT = process.env.PORT || 6297;
-server.listen(PORT, () => {
+const HOST = process.env.HOST || '0.0.0.0';
+server.listen(PORT, HOST, () => {
   console.log(`\n╔════════════════════════════════════════╗`);
   console.log(`║  🎪 HyperCity Dashboard Starting  🎪  ║`);
   console.log(`╠════════════════════════════════════════╣`);

@@ -18,12 +18,12 @@
   });
 
   function openMobileSidebar() {
-    sidebar.classList.add('mobile-open');
-    backdrop.classList.add('visible');
+    sidebar?.classList.add('mobile-open');
+    backdrop?.classList.add('visible');
   }
   function closeMobileSidebar() {
-    sidebar.classList.remove('mobile-open');
-    backdrop.classList.remove('visible');
+    sidebar?.classList.remove('mobile-open');
+    backdrop?.classList.remove('visible');
   }
 
   toggleBtn && toggleBtn.addEventListener('click', openMobileSidebar);
