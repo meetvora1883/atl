@@ -1169,12 +1169,24 @@
 
     document.getElementById('dmcRefreshScheduledBtn')?.addEventListener('click', loadScheduled);
     document.getElementById('dmcRefreshSentBtn')?.addEventListener('click', loadSentMessages);
-    document.getElementById('dmcRecallAllBtn')?.addEventListener('click', async () => {
-      if (!confirm('Recall all active DMs sent by the bot?')) return;
-      const res = await fetch('/api/warboard/dm-delete-all', { method: 'POST', headers: headersJson });
-      const data = await res.json();
-      if (res.ok) { toast('success', `Recalled ${data.succeeded || 0} messages`); loadSentMessages(); }
-      else toast('error', data.error || 'Recall failed');
+    document.getElementById('dmcRecallAllBtn')?.addEventListener('click', () => {
+      const runRecallAll = async () => {
+        const res = await fetch('/api/warboard/dm-delete-all', { method: 'POST', headers: headersJson });
+        const data = await res.json();
+        if (res.ok) { toast('success', `Recalled ${data.succeeded || 0} messages`); loadSentMessages(); }
+        else toast('error', data.error || 'Recall failed');
+      };
+      if (window.confirmModal) {
+        window.confirmModal.open({
+          title: 'Recall All Active DMs?',
+          message: 'This will delete all active DMs sent by the bot from Discord.',
+          confirmText: 'Recall All',
+          requireConfirmText: 'CONFIRM',
+          onConfirm: runRecallAll
+        });
+      } else if (confirm('Recall all active DMs sent by the bot?')) {
+        runRecallAll();
+      }
     });
   });
 

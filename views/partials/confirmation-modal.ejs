@@ -7,6 +7,10 @@
     </div>
     <div class="modal-body" style="padding: 20px 24px;">
       <p id="confirmModalMessage" style="margin: 0 0 16px 0; color: var(--text-primary);"></p>
+      <div id="confirmModalInputWrap" style="display: none; margin-bottom: 16px;">
+        <p style="margin: 0 0 8px 0; color: var(--text-muted); font-size: 0.9rem;">Type <strong id="confirmModalExpectedText">CONFIRM</strong> below to continue.</p>
+        <input type="text" id="confirmModalInput" placeholder="CONFIRM" autocomplete="off" style="width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--glass-border); background: var(--bg-2, rgba(255,255,255,0.05)); color: var(--text-primary); box-sizing: border-box;">
+      </div>
       <div style="display: flex; justify-content: flex-end; gap: 12px;">
         <button class="btn btn-ghost" id="confirmModalCancel">Cancel</button>
         <button class="btn btn-danger" id="confirmModalConfirm">Confirm</button>

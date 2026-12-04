@@ -66,20 +66,53 @@
       });
   }
 
-  function showConfirm(title, message) {
+  function showConfirm(title, message, options = {}) {
     return new Promise((resolve) => {
       const modal = document.getElementById('confirmModal');
       document.getElementById('confirmTitle').textContent = title;
       document.getElementById('confirmMessage').textContent = message;
+      const okBtn = document.getElementById('confirmOkBtn');
+      const typeWrap = document.getElementById('confirmTypeWrap');
+      const typeInput = document.getElementById('confirmTypeInput');
+      const expectedWord = document.getElementById('confirmExpectedWord');
+      const requiredText = options.requireConfirmText || null;
+
+      okBtn.textContent = options.confirmText || 'Confirm';
+
+      if (typeWrap && typeInput) {
+        if (requiredText) {
+          if (expectedWord) expectedWord.textContent = requiredText;
+          typeInput.value = '';
+          typeInput.placeholder = requiredText;
+          typeWrap.style.display = 'block';
+          okBtn.disabled = true;
+          okBtn.style.opacity = '0.5';
+          okBtn.style.cursor = 'not-allowed';
+          typeInput.oninput = () => {
+            const matched = typeInput.value.trim() === requiredText;
+            okBtn.disabled = !matched;
+            okBtn.style.opacity = matched ? '1' : '0.5';
+            okBtn.style.cursor = matched ? 'pointer' : 'not-allowed';
+          };
+          setTimeout(() => typeInput.focus(), 50);
+        } else {
+          typeWrap.style.display = 'none';
+          typeInput.oninput = null;
+          okBtn.disabled = false;
+          okBtn.style.opacity = '1';
+          okBtn.style.cursor = 'pointer';
+        }
+      }
+
       modal.classList.add('open');
       lockBodyScroll();
-      const okBtn = document.getElementById('confirmOkBtn');
       const close = () => {
         modal.classList.remove('open');
         unlockBodyScroll();
         resolve(false);
       };
       okBtn.onclick = () => {
+        if (requiredText && typeInput && typeInput.value.trim() !== requiredText) return;
         modal.classList.remove('open');
         unlockBodyScroll();
         resolve(true);
@@ -592,9 +625,10 @@
           <button class="btn btn-sm btn-ghost" data-action="edit" data-id="${msg.id}"><i class="bi bi-pencil"></i></button>
           <button class="btn btn-sm btn-primary" data-action="send" data-id="${msg.id}"><i class="bi bi-send"></i></button>
           ${!isDeleted ? `<button class="btn btn-sm ${isLocked ? 'btn-success' : 'btn-primary'}" data-action="toggleLock" data-id="${msg.id}"><i class="bi ${isLocked ? 'bi-unlock' : 'bi-lock'}"></i></button>` : ''}
-          <button class="btn btn-sm btn-ghost" data-action="results" data-id="${msg.id}"><i class="bi bi-bar-chart"></i></button>
-          <button class="btn btn-sm btn-ghost" data-action="duplicate" data-id="${msg.id}"><i class="bi bi-copy"></i></button>
-          <button class="btn btn-sm btn-ghost" data-action="delete" data-id="${msg.id}"><i class="bi bi-trash"></i></button>
+          <button class="btn btn-sm btn-ghost" data-action="results" data-id="${msg.id}" title="View Results"><i class="bi bi-bar-chart"></i></button>
+          <button class="btn btn-sm btn-danger" data-action="resetVotes" data-id="${msg.id}" title="Reset Results (remove all votes)"><i class="bi bi-arrow-counterclockwise"></i></button>
+          <button class="btn btn-sm btn-ghost" data-action="duplicate" data-id="${msg.id}" title="Duplicate"><i class="bi bi-copy"></i></button>
+          <button class="btn btn-sm btn-ghost" data-action="delete" data-id="${msg.id}" title="Delete"><i class="bi bi-trash"></i></button>
         </div>
       </div>`;
     });
@@ -610,6 +644,7 @@
           case 'send': sendMessage(id); break;
           case 'toggleLock': toggleLock(id); break;
           case 'results': viewResultsFromCard(id); break;
+          case 'resetVotes': resetVotesForMessage(id); break;
           case 'duplicate': duplicateMessage(id); break;
           case 'delete': deleteMessageCard(id); break;
         }
@@ -1285,9 +1320,8 @@
       styleField.value = btn.style || 1;
       deleteBtn.style.display = 'inline-flex';
       deleteBtn.onclick = function() {
-        showConfirm('Delete Button?', 'This button will be removed.').then(ok => {
-          if (ok) { deleteButton(btn.id); closeModal('buttonModal'); }
-        });
+        closeModal('buttonModal');
+        deleteButton(btn.id);
       };
     } else {
       title.textContent = '➕ Add Button';
@@ -1365,7 +1399,7 @@
   });
 
   function deleteButton(buttonId) {
-    showConfirm('Delete Button?', 'This button will be removed.').then(ok => {
+    showConfirm('Delete Button?', 'This button will be permanently removed.', { requireConfirmText: 'CONFIRM', confirmText: 'Delete' }).then(ok => {
       if (!ok) return;
       apiFetch('/buttons/' + buttonId, { method: 'DELETE' })
         .then(() => {
@@ -1582,21 +1616,33 @@
     showToast('success', 'Exported', 'Results exported.');
   });
 
-  document.getElementById('resetVotesModalBtn').addEventListener('click', function() {
-    const id = state.currentEditId;
-    if (!id) return;
-    showConfirm('Reset Votes?', 'All votes will be removed.').then(ok => {
+  function resetVotesForMessage(id) {
+    if (!id) { showToast('warning', 'No message', 'Please save first.'); return; }
+    showConfirm('Reset Results?', 'All votes for this flag call will be permanently removed.', {
+      requireConfirmText: 'CONFIRM',
+      confirmText: 'Reset Results'
+    }).then(ok => {
       if (!ok) return;
       apiFetch('/messages/' + id + '/votes', { method: 'DELETE', query: { hard: 'true' } })
         .then(() => {
           state.currentVotes = [];
           renderResultsModal();
           updatePreview();
-          showToast('success', 'Reset', 'Votes cleared.');
-          refreshCurrentMessage(id);
+          showToast('success', 'Reset', 'All votes removed.');
+          if (state.currentEditId === id) refreshCurrentMessage(id);
+          return loadMessages();
         })
         .catch(err => showToast('error', 'Reset failed', err.message));
     });
+  }
+
+  document.getElementById('resetVotesModalBtn').addEventListener('click', function() {
+    resetVotesForMessage(state.currentEditId);
+  });
+
+  document.getElementById('resetVotesEditBtn')?.addEventListener('click', function() {
+    const id = document.getElementById('editMessageId').value || state.currentEditId;
+    resetVotesForMessage(id);
   });
 
   // ---- QUICK ACTIONS ----
@@ -1634,7 +1680,10 @@
   }
 
   function deleteMessageCard(id) {
-    showConfirm('Delete Flag Call?', 'This cannot be undone.').then(ok => {
+    showConfirm('Delete Flag Call?', 'This flag call and all its votes will be permanently deleted.', {
+      requireConfirmText: 'CONFIRM',
+      confirmText: 'Delete'
+    }).then(ok => {
       if (!ok) return;
       apiFetch('/messages/' + id, { method: 'DELETE', query: { hard: 'true' } })
         .then(() => {

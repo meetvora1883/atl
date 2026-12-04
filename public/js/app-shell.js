@@ -236,10 +236,14 @@
     el: document.getElementById('confirmationModal'),
     title: document.getElementById('confirmModalTitle'),
     message: document.getElementById('confirmModalMessage'),
+    inputWrap: document.getElementById('confirmModalInputWrap'),
+    input: document.getElementById('confirmModalInput'),
+    expectedText: document.getElementById('confirmModalExpectedText'),
     confirmBtn: document.getElementById('confirmModalConfirm'),
     cancelBtn: document.getElementById('confirmModalCancel'),
     closeBtn: document.getElementById('confirmModalClose'),
     callback: null,
+    requiredText: null,
 
     init() {
       if (!this.el) return;
@@ -248,7 +252,17 @@
       this.el.addEventListener('click', (e) => {
         if (e.target === this.el) this.close();
       });
+      if (this.input) {
+        this.input.addEventListener('input', () => {
+          if (!this.requiredText) return;
+          const ok = this.input.value.trim() === this.requiredText;
+          this.confirmBtn.disabled = !ok;
+          this.confirmBtn.style.opacity = ok ? '1' : '0.5';
+          this.confirmBtn.style.cursor = ok ? 'pointer' : 'not-allowed';
+        });
+      }
       this.confirmBtn.addEventListener('click', () => {
+        if (this.requiredText && this.input && this.input.value.trim() !== this.requiredText) return;
         if (typeof this.callback === 'function') this.callback();
         this.close();
       });
@@ -263,6 +277,25 @@
       this.confirmBtn.textContent = options.confirmText || 'Confirm';
       this.confirmBtn.className = options.confirmClass || 'btn btn-danger';
       this.callback = options.onConfirm || null;
+      this.requiredText = options.requireConfirmText || null;
+
+      if (this.inputWrap && this.input) {
+        if (this.requiredText) {
+          if (this.expectedText) this.expectedText.textContent = this.requiredText;
+          this.input.value = '';
+          this.input.placeholder = this.requiredText;
+          this.inputWrap.style.display = 'block';
+          this.confirmBtn.disabled = true;
+          this.confirmBtn.style.opacity = '0.5';
+          this.confirmBtn.style.cursor = 'not-allowed';
+          setTimeout(() => this.input.focus(), 50);
+        } else {
+          this.inputWrap.style.display = 'none';
+          this.confirmBtn.disabled = false;
+          this.confirmBtn.style.opacity = '1';
+          this.confirmBtn.style.cursor = 'pointer';
+        }
+      }
       this.el.classList.add('open');
       document.body.style.overflow = 'hidden';
     },
