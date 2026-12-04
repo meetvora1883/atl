@@ -1,0 +1,3342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('partials/head', { title: 'Warboard' }) %>
+  <style>
+    /* ============================================================
+       WARBOARD – MAIN STYLES (all existing styles, DM styles removed)
+       ============================================================ */
+    .warboard-container {
+      width: 100%;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 0 !important;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .clan-map-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 456 / 1013;
+      background-image: url('/images/clan/map_background.png');
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+      background-position: center center;
+      border-radius: var(--radius);
+      overflow: visible !important;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+      -webkit-tap-highlight-color: transparent;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease;
+      will-change: opacity;
+      transform: translateZ(0);
+      margin: 0;
+      flex-shrink: 0;
+    }
+    .clan-map-wrapper.ready { opacity: 1; visibility: visible; }
+    .clan-map-wrapper .building {
+      position: absolute;
+      cursor: pointer;
+      transition: transform 0.2s ease, filter 0.2s ease;
+      transform-origin: center bottom;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+      will-change: transform;
+    }
+    .building-image {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      pointer-events: none;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .building-name-overlay {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      text-align: center;
+      pointer-events: none;
+      padding: 4px 0;
+      box-sizing: border-box;
+      z-index: 2;
+    }
+    .building-name-overlay .name-pill {
+      display: inline-block;
+      background: rgba(0,0,0,0.55);
+      padding: 2px 10px;
+      border-radius: 12px;
+      font-family: var(--font-body), sans-serif;
+      font-weight: 700;
+      color: #fff;
+      font-size: clamp(0.5rem, 1.2vw, 0.85rem);
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      max-width: 90%;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+      text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+      backdrop-filter: blur(1px);
+    }
+    .building-shields {
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 3px;
+      width: max-content;
+      max-width: 100%;
+      pointer-events: none;
+      padding: 2px 0;
+      box-sizing: border-box;
+      z-index: 10;
+      will-change: transform;
+    }
+    .shield-icon {
+      width: 18px;
+      height: 18px;
+      object-fit: contain;
+      flex-shrink: 0;
+      display: block;
+      image-rendering: pixelated;
+      transition: opacity 0.15s ease;
+      will-change: opacity;
+    }
+    .clan-map-wrapper .building:hover { transform: scale(1.05); z-index: 20; }
+    .clan-map-wrapper .building:active { transform: scale(0.97); }
+    @media (max-width: 480px) {
+      .building-name-overlay .name-pill { font-size: clamp(0.4rem, 1.8vw, 0.65rem); padding: 1px 6px; border-radius: 8px; }
+      .shield-icon { width: 15px; height: 15px; }
+      .building-shields { gap: 2px; }
+    }
+    @media (max-width: 360px) {
+      .building-name-overlay .name-pill { font-size: 0.4rem; padding: 1px 4px; }
+      .shield-icon { width: 12px; height: 12px; }
+      .building-shields { gap: 1.5px; }
+    }
+
+    /* ---- Modals ---- */
+    .modal-overlay, .selector-overlay, .might-modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      will-change: opacity;
+      transition: opacity 0.25s ease;
+      opacity: 0;
+    }
+    .modal-overlay.open, .selector-overlay.open, .might-modal-overlay.open {
+      display: flex;
+      opacity: 1;
+    }
+    .modal-overlay.closing, .selector-overlay.closing, .might-modal-overlay.closing {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .modal-box, .selector-box, .might-modal-box {
+      background: var(--bg-2);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      max-width: 750px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+      position: relative;
+      font-family: var(--font-body), sans-serif;
+      color: var(--text-primary);
+      scrollbar-width: thin;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      transform: scale(0.95);
+      transition: transform 0.25s ease, opacity 0.25s ease;
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+    .modal-overlay.open .modal-box,
+    .selector-overlay.open .selector-box,
+    .might-modal-overlay.open .might-modal-box {
+      transform: scale(1);
+      opacity: 1;
+    }
+    .selector-box { max-width: 500px; display: flex; flex-direction: column; max-height: calc(100vh - 60px); }
+    .selector-header { position: sticky; top: 0; z-index: 20; background: var(--bg-2); padding: 16px 20px 8px; border-bottom: 1px solid var(--glass-border); }
+    .selector-search-wrap { position: sticky; top: 62px; z-index: 19; background: var(--bg-2); padding: 0 20px 12px; border-bottom: 1px solid var(--glass-border); }
+    .selector-search { width: 100%; padding: 10px 14px; border: 1px solid var(--glass-border); border-radius: 10px; font-size: 0.95rem; background: var(--glass); color: var(--text-primary); box-sizing: border-box; }
+    .selector-add-external { padding: 8px 20px 12px; border-bottom: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 6px; }
+    .selector-list-wrap { flex: 1; overflow-y: auto; padding: 0 20px 20px; -webkit-overflow-scrolling: touch; }
+    .selector-player { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 10px; cursor: pointer; transition: background 0.15s; border: 1px solid transparent; color: var(--text-primary); flex-wrap: wrap; }
+    .selector-player:hover { background: var(--glass); border-color: var(--glass-border); }
+    .selector-player img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--glass-strong); }
+    .selector-player .info { flex: 1; min-width: 100px; }
+    .group-header { font-weight: 700; font-size: 0.85rem; padding: 10px 0 6px; margin-top: 8px; border-bottom: 2px solid var(--glass-border); display: flex; align-items: center; justify-content: space-between; }
+    .group-header .count { font-weight: 400; font-size: 0.75rem; color: var(--text-muted); }
+    .group-header.available { color: var(--accent-cyan); }
+    .group-header.assigned { color: var(--accent-amber); }
+    .selector-player .move-btn { background: var(--accent-blurple); color: #fff; border: none; padding: 4px 12px; border-radius: 8px; font-size: 0.7rem; cursor: pointer; transition: background 0.2s; }
+    .selector-player .move-btn:hover { background: var(--accent-purple); }
+    .selector-player .assigned-info {
+      font-size: 0.75rem;
+      color: var(--accent-amber);
+      font-weight: 500;
+      margin-top: 2px;
+      width: 100%;
+      font-style: italic;
+    }
+    .selector-player .assigned-info i { margin-right: 4px; }
+
+    /* ---- Building Modal ---- */
+    .modal-header {
+      background: linear-gradient(145deg, #2a4b7a, #1a3a5c);
+      padding: 16px 20px;
+      border-radius: var(--radius) var(--radius) 0 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 3px solid #8aacd4;
+      position: relative;
+    }
+    .modal-header::after {
+      content: '';
+      position: absolute;
+      bottom: -8px;
+      left: 0;
+      right: 0;
+      height: 8px;
+      background: linear-gradient(to right, #8aacd4, #4a7a9c, #8aacd4);
+      border-radius: 0 0 50% 50%;
+    }
+    .modal-header .left { display: flex; align-items: center; gap: 10px; }
+    .modal-header h2 { color: #f0e6d8; font-weight: 700; font-size: 1.6rem; margin: 0; letter-spacing: 0.03em; text-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+    .modal-header .close-btn {
+      background: rgba(255,255,255,0.1) !important;
+      border: 1px solid var(--glass-border) !important;
+      color: var(--text-primary) !important;
+      width: 34px !important;
+      height: 34px !important;
+      border-radius: 50% !important;
+      font-size: 1.3rem !important;
+      cursor: pointer !important;
+      transition: background 0.2s, transform 0.15s !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      padding: 0 !important;
+      line-height: 1 !important;
+    }
+    .modal-header .close-btn:hover {
+      background: rgba(255,50,50,0.3) !important;
+      color: #fff !important;
+      transform: scale(1.05) !important;
+    }
+    .modal-body { padding: 20px 24px 30px; }
+    .modal-box .btn,
+    .selector-box .btn,
+    .might-modal-box .btn {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      padding: 8px 18px !important;
+      border-radius: 10px !important;
+      font-weight: 600 !important;
+      font-size: 0.9rem !important;
+      cursor: pointer !important;
+      border: 1px solid var(--glass-border) !important;
+      background: var(--glass) !important;
+      color: var(--text-primary) !important;
+      transition: background 0.15s, transform 0.1s !important;
+      font-family: var(--font-body) !important;
+      text-decoration: none !important;
+    }
+    .modal-box .btn:hover,
+    .selector-box .btn:hover,
+    .might-modal-box .btn:hover {
+      background: var(--glass-strong) !important;
+    }
+    .modal-box .btn-primary,
+    .selector-box .btn-primary,
+    .might-modal-box .btn-primary {
+      background: linear-gradient(135deg, var(--accent-blurple), var(--accent-purple)) !important;
+      border: none !important;
+      color: #fff !important;
+    }
+    .modal-box .btn-primary:hover,
+    .selector-box .btn-primary:hover,
+    .might-modal-box .btn-primary:hover {
+      box-shadow: 0 4px 16px rgba(88,101,242,0.4) !important;
+    }
+    .modal-box .btn-danger,
+    .selector-box .btn-danger,
+    .might-modal-box .btn-danger {
+      background: var(--danger) !important;
+      border: none !important;
+      color: #fff !important;
+    }
+    .modal-box .btn-danger:hover,
+    .selector-box .btn-danger:hover,
+    .might-modal-box .btn-danger:hover {
+      background: #c0392b !important;
+    }
+    .modal-box .btn-ghost,
+    .selector-box .btn-ghost,
+    .might-modal-box .btn-ghost {
+      background: var(--glass) !important;
+      border: 1px solid var(--glass-border) !important;
+      color: var(--text-primary) !important;
+    }
+    .modal-box .btn-ghost:hover,
+    .selector-box .btn-ghost:hover,
+    .might-modal-box .btn-ghost:hover {
+      background: var(--glass-strong) !important;
+    }
+    .building-stats {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--glass);
+      border-radius: 14px;
+      padding: 12px 18px;
+      margin-bottom: 20px;
+      border: 1px solid var(--glass-border);
+    }
+    .capacity-badge { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 1.1rem; }
+    .capacity-badge i { color: var(--accent-amber); font-size: 1.2rem; }
+    .shield-status { display: flex; gap: 4px; align-items: center; }
+    .shield-status img { width: 24px; height: 24px; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.2)); }
+    .garrison-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 12px;
+      margin-top: 6px;
+    }
+    .garrison-slot {
+      background: var(--glass);
+      border-radius: 14px;
+      border: 1px solid var(--glass-border);
+      padding: 12px;
+      min-height: 100px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      position: relative;
+      transition: all 0.2s ease;
+      will-change: transform, opacity;
+    }
+    .garrison-slot.empty {
+      border: 2px dashed var(--glass-border);
+      background: rgba(255,255,255,0.02);
+      cursor: pointer;
+      justify-content: center;
+    }
+    .garrison-slot.empty:hover { background: var(--glass-strong); border-color: var(--accent-cyan); }
+    .garrison-slot .empty-content { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--text-muted); font-size: 0.8rem; }
+    .garrison-slot .empty-content i { font-size: 2rem; color: var(--text-muted); }
+    .garrison-slot .slot-shield { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; object-fit: contain; }
+    .garrison-slot .player-avatar { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 2px solid var(--glass-border); margin-bottom: 4px; }
+    .garrison-slot .player-name { font-weight: 600; font-size: 0.9rem; text-align: center; margin: 2px 0; }
+    .garrison-slot .player-might { font-size: 0.75rem; color: var(--text-muted); text-align: center; }
+    .hero-gallery { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; margin: 4px 0; }
+    .hero-gallery .hero-thumb { width: 36px; height: 36px; border-radius: 6px; object-fit: cover; border: 1px solid var(--glass-border); cursor: pointer; transition: transform 0.15s; background: var(--glass-strong); will-change: transform; }
+    .hero-gallery .hero-thumb:hover { transform: scale(1.1); }
+    .slot-actions { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; justify-content: center; }
+    .slot-actions button { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 8px; padding: 2px 8px; font-size: 0.7rem; cursor: pointer; transition: background 0.15s; color: var(--text-primary); }
+    .slot-actions button:hover { background: var(--glass-strong); }
+    .slot-actions .remove-btn:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .section-title { font-size: 0.9rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin: 18px 0 10px; border-bottom: 1px solid var(--glass-border); padding-bottom: 6px; }
+
+    /* ---- Export preview ---- */
+    .export-preview {
+      background: var(--bg-2);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      padding: 20px;
+      max-height: 600px;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--text-primary);
+      line-height: 1.5;
+      white-space: pre-wrap;
+      -webkit-overflow-scrolling: touch;
+    }
+    .export-preview .building-card { background: var(--glass); border-radius: var(--radius-sm); border-left: 4px solid var(--accent-cyan); padding: 12px 16px; margin-bottom: 12px; transition: transform 0.15s, box-shadow 0.15s; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    .export-preview .building-card:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.15); }
+    .export-preview .building-header { font-weight: 700; font-size: 1rem; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+    .export-preview .building-header .capacity-badge { font-weight: 400; color: var(--text-muted); font-size: 0.8rem; }
+    .export-preview .player-line { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+    .export-preview .player-name { font-weight: 600; color: var(--text-primary); }
+    .export-preview .player-might { color: var(--accent-amber); font-size: 0.8rem; }
+    .export-preview .player-external { font-size: 0.7rem; color: var(--text-muted); margin-left: 4px; }
+    .building-card.citadel { border-left-color: #4a90d9; }
+    .building-card.main_gate { border-left-color: #2ecc71; }
+    .building-card.docks { border-left-color: #e67e22; }
+    .building-card.boathouse { border-left-color: #e74c3c; }
+    .building-card.tower_of_elements { border-left-color: #9b59b6; }
+    .building-card.tower_of_foresight { border-left-color: #f1c40f; }
+    .building-card.central_bridge { border-left-color: #1abc9c; }
+    .building-card.western_bridge { border-left-color: #d35400; }
+    .building-card.eastern_bridge { border-left-color: #e91e63; }
+    .building-card.laboratory { border-left-color: #bdc3c7; }
+    .building-card.scriptorium { border-left-color: #2ecc71; }
+    .export-controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 16px; }
+    .export-controls .control-group { display: flex; align-items: center; gap: 8px; }
+    .export-controls input[type="date"] { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 8px; padding: 6px 12px; color: var(--text-primary); }
+    .export-controls label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .export-controls .btn-group { display: flex; gap: 8px; margin-left: auto; }
+    @media (max-width: 768px) { .export-controls { flex-direction: column; align-items: stretch; } .export-controls .btn-group { margin-left: 0; } }
+
+    /* ---- Scroll improvements ---- */
+    .page-content, .main-wrap, .app-shell { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+    .container { scroll-behavior: smooth; }
+    .mt-24 { margin-top: 24px; }
+    .text-muted { color: var(--text-muted); }
+    .btn-sm { padding: 4px 10px; font-size: 0.8rem; }
+
+    /* ---- TOOLBAR ---- */
+    .warboard-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+      padding: 12px 16px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      align-items: center;
+    }
+    .warboard-toolbar .btn { padding: 6px 14px; font-size: 0.85rem; }
+    .warboard-toolbar .spacer { flex: 1; }
+
+    /* ---- Toast z-index ---- */
+    .toast-container { z-index: 999999 !important; }
+
+    /* ---- Cross button for selector modals ---- */
+    .selector-box .close-btn,
+    .modal-header .close-btn {
+      background: rgba(255,255,255,0.1) !important;
+      border: 1px solid var(--glass-border) !important;
+      color: var(--text-primary) !important;
+      width: 34px !important;
+      height: 34px !important;
+      border-radius: 50% !important;
+      font-size: 1.3rem !important;
+      cursor: pointer !important;
+      transition: background 0.2s, transform 0.15s !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      padding: 0 !important;
+      line-height: 1 !important;
+    }
+    .selector-box .close-btn:hover,
+    .modal-header .close-btn:hover {
+      background: rgba(255,50,50,0.3) !important;
+      color: #fff !important;
+      transform: scale(1.05) !important;
+    }
+
+    .btn-loading {
+      pointer-events: none !important;
+      opacity: 0.8;
+    }
+    .btn-loading .spinner-dots::after {
+      content: '';
+      animation: dots 1.2s steps(4, end) infinite;
+    }
+    @keyframes dots {
+      0% { content: ''; }
+      25% { content: '.'; }
+      50% { content: '..'; }
+      75% { content: '...'; }
+      100% { content: ''; }
+    }
+    .btn-loading .spinner-border-sm {
+      display: inline-block !important;
+      width: 1rem;
+      height: 1rem;
+      border: 0.15rem solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spinner-border 0.75s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spinner-border { to { transform: rotate(360deg); } }
+
+    .player-card-fade-out { animation: fadeOut 0.3s ease forwards; }
+    .player-card-fade-in { animation: fadeIn 0.3s ease forwards; }
+    @keyframes fadeOut {
+      from { opacity: 1; transform: scale(1); }
+      to { opacity: 0; transform: scale(0.95); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .modal-loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(4px);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      color: #fff;
+      font-size: 1rem;
+      gap: 12px;
+    }
+    .modal-loading-overlay .spinner {
+      width: 40px;
+      height: 40px;
+      border: 4px solid rgba(255,255,255,0.2);
+      border-top: 4px solid #fff;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    .modal-loading-overlay.hidden { display: none; }
+
+    /* ============================================================
+       UNGARRISONED – Now uses same .garrison-slot styles
+       ============================================================ */
+    .ungarrisoned-modal .modal-box {
+      max-width: 850px;
+    }
+    .ungarrisoned-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .ungarrisoned-toolbar .search-wrap {
+      position: relative;
+      flex: 1 1 200px;
+    }
+    .ungarrisoned-toolbar .search-wrap i {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+    }
+    .ungarrisoned-toolbar .search-wrap input {
+      width: 100%;
+      padding: 8px 12px 8px 32px;
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      background: var(--bg-2);
+      color: var(--text-primary);
+      font-size: 0.9rem;
+      box-sizing: border-box;
+    }
+    .ungarrisoned-toolbar .search-wrap input:focus {
+      border-color: var(--accent-cyan);
+      outline: none;
+    }
+    .ungarrisoned-toolbar .filter-group select {
+      padding: 8px 12px;
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      background: var(--bg-2);
+      color: var(--text-primary);
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .ungarrisoned-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 12px;
+      max-height: 60vh;
+      overflow-y: auto;
+      padding: 2px 0 10px;
+    }
+    /* We reuse .garrison-slot and .garrison-slot.empty from above */
+    .modal-body .live-badge {
+      background: var(--accent-amber);
+      color: #000;
+      border-radius: 20px;
+      padding: 0 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-left: 8px;
+    }
+    .skeleton-loader {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 12px;
+    }
+    .skeleton-card {
+      background: var(--glass-strong);
+      border-radius: 14px;
+      padding: 14px;
+      height: 180px;
+      animation: shimmer 1.5s infinite;
+    }
+    @keyframes shimmer {
+      0% { opacity: 0.4; }
+      50% { opacity: 0.8; }
+      100% { opacity: 0.4; }
+    }
+    @media (max-width: 600px) {
+      .ungarrisoned-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    @media (max-width: 400px) {
+      .ungarrisoned-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* FIX: Might modal should be above everything */
+    #mightModal {
+      z-index: 99999 !important;
+    }
+    #mightModal .might-modal-box {
+      z-index: 100000 !important;
+    }
+
+    /* ---- Real-time indicator ---- */
+    .live-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--glass-strong);
+      padding: 3px 10px;
+      border-radius: 20px;
+      border: 1px solid var(--glass-border);
+      margin-left: 8px;
+    }
+    .live-indicator .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      animation: livePulse 2s ease-in-out infinite;
+    }
+    .live-indicator .dot.disconnected {
+      background: var(--danger);
+      animation: none;
+    }
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.85); }
+    }
+  </style>
+</head>
+<body>
+  <%- include('partials/loading-screen') %>
+  <div class="app-shell">
+    <%- include('partials/sidebar', { active: 'warboard' }) %>
+    <div class="main-wrap">
+      <%- include('partials/topbar') %>
+      <main class="page-content">
+        <div class="container">
+          <h1 style="margin-bottom:8px;">
+            <%= t['warboard.title'] || 'Warboard' %>
+            <span class="live-indicator" id="liveIndicator">
+              <span class="dot" id="liveDot"></span>
+              <span id="liveStatus">Live</span>
+            </span>
+          </h1>
+          <p class="text-muted" style="margin-bottom:24px;"><%= t['warboard.subtitle'] || 'Clan map and strategic overview' %></p>
+
+          <!-- TOOLBAR -->
+          <div class="warboard-toolbar">
+            <button class="btn btn-ghost" id="ungarrisonedBtn">
+              <i class="bi bi-person-up"></i> Ungarrisoned
+              <span id="ungarrisonedCount" class="badge">0</span>
+            </button>
+            <button class="btn btn-ghost" id="refreshWarboardBtn">
+              <i class="bi bi-arrow-clockwise"></i> Refresh
+            </button>
+            <span class="spacer"></span>
+            <button class="btn btn-primary" id="warboardLogsBtn"><i class="bi bi-clock-history"></i> Warboard Logs</button>
+            <button class="btn btn-primary" onclick="window.location.href='/api/warboard/bulk'">
+              <i class="bi bi-pencil-square"></i> Bulk Edit
+            </button>
+            <!-- NEW: Send DM button -->
+            <button class="btn btn-primary" onclick="window.location.href='/warboard/dm'">
+              <i class="bi bi-envelope-paper"></i> Send DM
+            </button>
+          </div>
+
+          <!-- MAP -->
+          <div class="warboard-container">
+            <div class="clan-map-wrapper" id="clanMap"></div>
+          </div>
+
+          <!-- EXPORT -->
+          <div class="glass card mt-24" style="padding:20px;">
+            <h3 style="margin-bottom:8px;">Discord Warboard Export</h3>
+            <p class="text-muted" style="margin-bottom:16px; font-size:0.9rem;">Live preview of the Discord message. Copy the formatted export to your clipboard.</p>
+            <div class="export-controls">
+              <div class="control-group">
+                <label for="war-date">Clan War Date:</label>
+                <input type="date" id="war-date" />
+              </div>
+              <label><input type="checkbox" id="everyone-toggle" checked /> @everyone</label>
+              <div class="btn-group">
+                <button id="copy-export-btn" class="btn btn-ghost" disabled><i class="bi bi-clipboard"></i> Copy</button>
+              </div>
+            </div>
+            <div id="export-preview" class="export-preview"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       MODALS (existing)
+       ============================================================ -->
+  <div class="modal-overlay" id="buildingModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="left"><h2 id="modalBuildingName">Building</h2></div>
+        <button class="close-btn" id="closeModalBtn">&times;</button>
+      </div>
+      <div class="modal-body" id="modalBody">
+        <div class="building-stats">
+          <div class="capacity-badge"><i class="bi bi-people-fill"></i> <span>Capacity: <strong id="modalCapacity">0</strong></span></div>
+          <div class="shield-status" id="modalShields"></div>
+        </div>
+        <div class="section-title">Garrison</div>
+        <div class="garrison-grid" id="garrisonGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="selector-overlay" id="playerSelector">
+    <div class="selector-box">
+      <div class="selector-header">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h3 style="margin:0;">Select Player</h3>
+          <button class="close-btn" onclick="closePlayerSelector()">&times;</button>
+        </div>
+      </div>
+      <div class="selector-search-wrap">
+        <input type="text" class="selector-search" id="selectorSearch" placeholder="Search players..." />
+      </div>
+      <div class="selector-add-external">
+        <button class="btn btn-primary btn-sm" onclick="openExternalPlayerModal()"><i class="bi bi-person-plus"></i> Add External Player</button>
+        <button class="btn btn-ghost btn-sm" onclick="openExternalManagerModal()"><i class="bi bi-list-ul"></i> Manage External Players</button>
+      </div>
+      <div class="selector-list-wrap" id="selectorList"></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="externalPlayerModal">
+    <div class="modal-box" style="max-width:420px;">
+      <div class="modal-header">
+        <div class="left"><h2 style="color:#f0e6d8; font-size:1.2rem;">Add External Player</h2></div>
+        <button class="close-btn" onclick="closeExternalPlayerModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="external-player-form">
+          <div class="field"><label>Player Name *</label><input type="text" id="ext-player-name" required /></div>
+          <div class="field"><label>Discord ID (optional)</label><input type="text" id="ext-discord-id" placeholder="e.g. 123456789012345678" /></div>
+          <div class="field"><label>Might (optional)</label><input type="text" id="ext-might" placeholder="e.g. 6800 or 6.8K" /></div>
+          <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px;">
+            <button type="button" class="btn btn-ghost" onclick="closeExternalPlayerModal()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Add Player</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="externalManagerModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="left"><h2 style="color:#f0e6d8; font-size:1.2rem;">Manage External Players</h2></div>
+        <button class="close-btn" onclick="closeExternalManagerModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="external-manager-total" id="externalManagerTotal">0 players</div>
+        <div class="ext-manager-search-wrap">
+          <i class="bi bi-search search-icon"></i>
+          <input type="text" class="ext-manager-search" id="externalManagerSearch" placeholder="Search external players..." />
+        </div>
+        <div class="external-manager-list" id="externalManagerList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       ORIGINAL MIGHT MODAL (reused everywhere) – now uses might-modal-overlay for higher z-index
+       ============================================================ -->
+  <div class="might-modal-overlay" id="mightModal">
+    <div class="might-modal-box" style="background: var(--bg-2); border: 1px solid var(--glass-border); border-radius: var(--radius); max-width: 420px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.6); padding: 0;">
+      <div class="modal-header">
+        <div class="left"><h2 id="mightModalTitle" style="font-size:1.2rem;">Enter Might</h2></div>
+        <button class="close-btn" id="mightModalCloseBtn">&times;</button>
+      </div>
+      <div class="modal-body" style="padding:20px 24px 30px;">
+        <div class="field">
+          <label for="mightInput">Might value</label>
+          <input type="text" id="mightInput" placeholder="e.g. 2,217%" style="width:100%; padding:10px 14px; border:1px solid var(--glass-border); border-radius:10px; background:var(--glass); color:var(--text-primary); font-size:0.95rem; box-sizing:border-box;" />
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:16px;">
+          <button class="btn btn-ghost" id="mightBackBtn">← Back</button>
+          <button class="btn btn-primary" id="mightAddBtn">Add</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       UNGARRISONED MODAL (Redesigned)
+       ============================================================ -->
+  <div class="modal-overlay" id="ungarrisonedModal">
+    <div class="modal-box ungarrisoned-modal">
+      <div class="modal-header">
+        <div class="left">
+          <h2><i class="bi bi-person-up"></i> Ungarrisoned Players</h2>
+          <span class="live-badge" id="ungarrisonedTotal">0</span>
+        </div>
+        <button class="close-btn" id="closeUngarrisonedBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <!-- Toolbar -->
+        <div class="ungarrisoned-toolbar">
+          <div class="search-wrap">
+            <i class="bi bi-search"></i>
+            <input type="text" id="ungarrisonedSearch" placeholder="Search players..." />
+          </div>
+          <div class="filter-group">
+            <select id="ungarrisonedSort">
+              <option value="added_at_desc">Recently Added</option>
+              <option value="added_at_asc">Oldest</option>
+              <option value="might_desc">Might High → Low</option>
+              <option value="might_asc">Might Low → High</option>
+              <option value="name_asc">Name A-Z</option>
+              <option value="name_desc">Name Z-A</option>
+              <option value="type_discord">Discord Only</option>
+              <option value="type_external">External Only</option>
+            </select>
+          </div>
+          <span class="spacer"></span>
+          <span class="text-muted" id="ungarrisonedCountDisplay">0 players</span>
+        </div>
+
+        <!-- Grid -->
+        <div id="ungarrisonedList" class="ungarrisoned-grid">
+          <!-- Player cards will be rendered here -->
+        </div>
+
+        <!-- Skeleton Loader -->
+        <div id="ungarrisonedLoader" class="skeleton-loader" style="display:none;">
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+        </div>
+
+        <!-- Error State -->
+        <div id="ungarrisonedError" class="error-state" style="display:none;">
+          <i class="bi bi-exclamation-triangle"></i>
+          <h3>Failed to load</h3>
+          <p id="ungarrisonedErrorMsg"></p>
+          <button class="btn btn-primary" id="retryUngarrisonedBtn">Retry</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       BUILDING SELECTOR FOR ASSIGN FROM UNGARRISONED
+       ============================================================ -->
+  <div class="modal-overlay" id="assignBuildingModal">
+    <div class="modal-box" style="max-width:500px;">
+      <div class="modal-header">
+        <div class="left"><h2 style="font-size:1.2rem;">Select Building</h2></div>
+        <button class="close-btn" id="closeAssignBuildingBtn">&times;</button>
+      </div>
+      <div class="modal-body" id="assignBuildingBody">
+        <p class="text-muted" id="assignBuildingPlayerName">Assigning: <strong></strong></p>
+        <div id="assignBuildingList" style="display:flex;flex-direction:column;gap:8px;max-height:400px;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       SLOT SELECTOR FOR ASSIGN FROM UNGARRISONED
+       ============================================================ -->
+  <div class="modal-overlay" id="assignSlotModal">
+    <div class="modal-box" style="max-width:450px;">
+      <div class="modal-header">
+        <div class="left"><h2 style="font-size:1.2rem;">Select Slot</h2></div>
+        <button class="close-btn" id="closeAssignSlotBtn">&times;</button>
+      </div>
+      <div class="modal-body" id="assignSlotBody">
+        <p class="text-muted" id="assignSlotBuildingName">Building: <strong></strong></p>
+        <div id="assignSlotList" style="display:flex;flex-direction:column;gap:6px;max-height:350px;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+
+  <%- include('partials/scripts') %>
+  <!-- Inject environment variables for MAX_HERO_IMAGE_SIZE -->
+  <script>
+    window.__ENV__ = window.__ENV__ || {};
+    window.__ENV__.MAX_HERO_IMAGE_SIZE = <%- process.env.MAX_HERO_IMAGE_SIZE || 5 * 1024 * 1024 %>;
+  </script>
+  <!-- Include the global image compressor -->
+  <script src="/js/utils/imageCompressor.js"></script>
+  <!-- Include the global image viewer -->
+  <script src="/js/global-image-viewer.js"></script>
+
+  <script>
+    // ============================================================
+    // SHARED HELPERS
+    // ============================================================
+    function getDisplayName(player) {
+      if (!player) return 'Unknown';
+      return player.display_name || player.username || player.ext_name || player.player_name || 'Unknown';
+    }
+
+    function formatMight(value) {
+      if (!value) return '';
+      const num = parseFloat(value.replace(/,/g, ''));
+      if (isNaN(num)) return value;
+      if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+      if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+      return num.toString();
+    }
+
+    // Global hero viewer using the existing global image viewer
+    function openHeroViewer(playerType, playerId, playerName, might, buildingId, images) {
+      if (typeof openImageViewer === 'function') {
+        // If images array not provided, fetch them
+        if (images && images.length) {
+          openImageViewer(images, 0, {
+            playerName: playerName || 'Unknown',
+            might: might || '—',
+            building: buildingId ? getBuildingName(buildingId) : 'Ungarrisoned'
+          });
+        } else {
+          // Fetch from API
+          const url = API_BASE + '/heroes?type=' + encodeURIComponent(playerType) + '&id=' + encodeURIComponent(playerId);
+          fetch(url, { headers: { 'x-csrf-token': csrfToken } })
+            .then(res => res.json())
+            .then(imgs => {
+              if (imgs && imgs.length) {
+                openImageViewer(imgs, 0, {
+                  playerName: playerName || 'Unknown',
+                  might: might || '—',
+                  building: buildingId ? getBuildingName(buildingId) : 'Ungarrisoned'
+                });
+              } else {
+                if (window.showToast) window.showToast('info', 'No hero images to view.');
+              }
+            })
+            .catch(() => {
+              if (window.showToast) window.showToast('error', 'Failed to load hero images');
+            });
+        }
+      } else {
+        // Fallback: open the page (legacy)
+        window.open('/api/warboard/player/' + playerType + '/' + playerId + '/heroes', '_blank');
+      }
+    }
+
+    // ============================================================
+    // TOAST NOTIFICATIONS
+    // ============================================================
+    (function fixToast() {
+      let toastContainer = document.getElementById('toast-container');
+      if (!toastContainer) {
+        toastContainer = document.createElement('div');
+        toastContainer.id = 'toast-container';
+        toastContainer.className = 'toast-container';
+        toastContainer.style.position = 'fixed';
+        toastContainer.style.bottom = '24px';
+        toastContainer.style.right = '24px';
+        toastContainer.style.display = 'flex';
+        toastContainer.style.flexDirection = 'column';
+        toastContainer.style.gap = '10px';
+        toastContainer.style.zIndex = '999999';
+        toastContainer.style.maxWidth = '340px';
+        toastContainer.style.pointerEvents = 'none';
+        document.body.appendChild(toastContainer);
+      }
+      window.showToast = function(type, title, message, duration) {
+        if (typeof message === 'undefined' && typeof title !== 'undefined') {
+          message = title;
+          title = type.charAt(0).toUpperCase() + type.slice(1);
+        }
+        type = type || 'info';
+        title = title || '';
+        message = message || '';
+        duration = duration || 5000;
+        const el = document.createElement('div');
+        el.className = 'toast toast-' + type;
+        el.style.pointerEvents = 'auto';
+        const icons = {
+          success: 'bi-check-circle',
+          warning: 'bi-exclamation-triangle',
+          error: 'bi-x-circle',
+          info: 'bi-info-circle'
+        };
+        el.innerHTML = `
+          <i class="bi ${icons[type] || icons.info}"></i>
+          <div class="toast-body">
+            <div class="toast-title">${title}</div>
+            ${message ? '<div class="toast-msg">' + message + '</div>' : ''}
+          </div>
+          <button class="toast-close"><i class="bi bi-x"></i></button>
+          <div class="toast-timer"></div>
+        `;
+        toastContainer.appendChild(el);
+        requestAnimationFrame(() => el.classList.add('show'));
+        const timerBar = el.querySelector('.toast-timer');
+        timerBar.style.transitionDuration = duration + 'ms';
+        requestAnimationFrame(() => { timerBar.style.transform = 'scaleX(0)'; });
+        const remove = () => {
+          el.classList.remove('show');
+          setTimeout(() => el.remove(), 250);
+        };
+        const t = setTimeout(remove, duration);
+        el.querySelector('.toast-close').addEventListener('click', () => { clearTimeout(t); remove(); });
+      };
+    })();
+
+    // ============================================================
+    // WARBOARD CONFIG & STATE
+    // ============================================================
+    const BUILDINGS = [
+      { id: 'citadel', label: 'Citadel', image: 'citadel.png', x: 23.0, y: 18.0, width: 60.0, height: 22 },
+      { id: 'tower_of_foresight', label: 'Tower of Foresight', image: 'tower_of_foresight.png', x: 0, y: 27.0, width: 40.0, height: 18.0 },
+      { id: 'tower_of_elements', label: 'Tower of Elements', image: 'tower_of_elements.png', x: 63.0, y: 27.0, width: 40.0, height: 18.0 },
+      { id: 'main_gate', label: 'Main Gate', image: 'main_gate.png', x: 26.7, y: 42, width: 50.0, height: 16.0 },
+      { id: 'scriptorium', label: 'Scriptorium', image: 'scriptorium.png', x: 1.0, y: 55.6, width: 41.4, height: 11.0 },
+      { id: 'laboratory', label: 'Laboratory', image: 'laboratory.png', x: 63.0, y: 55.6, width: 41.4, height: 11.0 },
+      { id: 'western_bridge', label: 'Western Bridge', image: 'western_bridge.png', x: 15.7, y: 68.5, width: 25.0, height: 7.6 },
+      { id: 'central_bridge', label: 'Central Bridge', image: 'central_bridge.png', x: 31.5, y: 61.5, width: 37.0, height: 14.6 },
+      { id: 'eastern_bridge', label: 'Eastern Bridge', image: 'eastern_bridge.png', x: 60.4, y: 68.5, width: 25.0, height: 7.6 },
+      { id: 'docks', label: 'Docks', image: 'docks.png', x: 25.9, y: 82.0, width: 25.3, height: 7.0 },
+      { id: 'boathouse', label: 'Boathouse', image: 'boathouse.png', x: 52.8, y: 82.0, width: 25.3, height: 7.0 }
+    ];
+    const IMAGE_BASE = '/images/clan/';
+    const SHIELD_GOLD = '/images/clan/shield_gold.png';
+    const SHIELD_BLANK = '/images/clan/shield_blank.png';
+    const BUILDING_COLORS = {
+      citadel: '#4a90d9',
+      main_gate: '#2ecc71',
+      docks: '#e67e22',
+      boathouse: '#e74c3c',
+      tower_of_elements: '#9b59b6',
+      tower_of_foresight: '#f1c40f',
+      central_bridge: '#1abc9c',
+      western_bridge: '#d35400',
+      eastern_bridge: '#e91e63',
+      laboratory: '#bdc3c7',
+      scriptorium: '#2ecc71'
+    };
+    const API_BASE = '/api/warboard';
+    const csrfToken = window.__CSRF_TOKEN__ || '';
+
+    // Expose current user for DM script
+    const currentUser = <%- JSON.stringify(user || {}) %>;
+    window.currentUser = currentUser;
+
+    // Global max file size for compression
+    const MAX_FILE_SIZE = window.__ENV__?.MAX_HERO_IMAGE_SIZE || 5 * 1024 * 1024;
+
+    let buildingsData = [];
+    let playersData = [];
+    let externalPlayers = [];
+    let garrisonData = {};
+    let buildingShields = {};
+    let allDataLoaded = false;
+    const mapEl = document.getElementById('clanMap');
+    const exportPreview = document.getElementById('export-preview');
+    const copyBtn = document.getElementById('copy-export-btn');
+    let pendingAssignment = null;
+    let pendingMove = null;
+    let currentBuildingId = null;
+
+    // ============================================================
+    // SOCKET.IO – Centralized handler
+    // ============================================================
+    const socket = io();
+    const liveDot = document.getElementById('liveDot');
+    const liveStatus = document.getElementById('liveStatus');
+    let refreshDebounce = {};
+
+    // Ensure only one listener per event
+    function initSocket() {
+      socket.off('connect');
+      socket.off('disconnect');
+      socket.off('connect_error');
+      socket.off('warboard:building_updated');
+      socket.off('warboard:log_new');
+      socket.off('warboard:ungarrisonedUpdated');
+      socket.off('warboard:playerAssigned');
+      socket.off('warboard:playerRemoved');
+
+      socket.on('connect', () => {
+        if (liveDot) {
+          liveDot.className = 'dot';
+          liveStatus.textContent = 'Live';
+        }
+      });
+
+      socket.on('disconnect', () => {
+        if (liveDot) {
+          liveDot.className = 'dot disconnected';
+          liveStatus.textContent = 'Reconnecting…';
+        }
+      });
+
+      socket.on('connect_error', () => {
+        if (liveDot) {
+          liveDot.className = 'dot disconnected';
+          liveStatus.textContent = 'Reconnecting…';
+        }
+      });
+
+      socket.on('warboard:building_updated', async (data) => {
+        const { buildingId } = data;
+        if (!buildingId) return;
+        if (refreshDebounce[buildingId]) clearTimeout(refreshDebounce[buildingId]);
+        refreshDebounce[buildingId] = setTimeout(async () => {
+          delete refreshDebounce[buildingId];
+          await refreshBuilding(buildingId);
+          if (window.ungarrisonedManager) window.ungarrisonedManager.refreshCount();
+        }, 150);
+      });
+
+      socket.on('warboard:log_new', (data) => {
+        const log = data.log;
+        if (!log) return;
+        const actorId = log.actor_id;
+        const currentUserId = currentUser ? currentUser.id : null;
+        if (actorId && currentUserId && actorId === currentUserId) return;
+        const details = log.details || log.action || 'Warboard update';
+        if (window.showToast) {
+          window.showToast('info', '📢 ' + (log.actor_name || 'Someone'), details, 4000);
+        }
+      });
+
+      socket.on('warboard:ungarrisonedUpdated', () => {
+        if (window.ungarrisonedManager) {
+          window.ungarrisonedManager.refreshCount();
+          if (window.ungarrisonedManager.modal.classList.contains('open')) {
+            window.ungarrisonedManager.resetAndFetch();
+          }
+        }
+      });
+
+      socket.on('warboard:playerAssigned', () => {
+        if (window.ungarrisonedManager) {
+          window.ungarrisonedManager.refreshCount();
+          if (window.ungarrisonedManager.modal.classList.contains('open')) {
+            window.ungarrisonedManager.resetAndFetch();
+          }
+        }
+        fullRefreshAfterAction();
+      });
+
+      socket.on('warboard:playerRemoved', () => {
+        if (window.ungarrisonedManager) {
+          window.ungarrisonedManager.refreshCount();
+          if (window.ungarrisonedManager.modal.classList.contains('open')) {
+            window.ungarrisonedManager.resetAndFetch();
+          }
+        }
+        fullRefreshAfterAction();
+      });
+    }
+
+    // Fallback: if after 5 seconds the socket isn't connected, show red
+    setTimeout(() => {
+      if (!socket.connected && liveDot) {
+        liveDot.className = 'dot disconnected';
+        liveStatus.textContent = 'Disconnected';
+      }
+    }, 5000);
+
+    // ============================================================
+    // MODAL CLOSE HELPER
+    // ============================================================
+    function closeAllModals() {
+      document.getElementById('assignSlotModal').classList.remove('open');
+      document.getElementById('assignBuildingModal').classList.remove('open');
+      document.getElementById('ungarrisonedModal').classList.remove('open');
+      document.getElementById('playerSelector').classList.remove('open');
+      document.getElementById('buildingModal').classList.remove('open');
+      hideMightModal();
+    }
+
+    // ============================================================
+    // REFRESH BUILDING (targeted real-time update – now refreshes everything)
+    // ============================================================
+    async function refreshBuilding(buildingId) {
+      try {
+        await fetchAllData();
+        renderBuildings();
+        if (currentBuildingId === buildingId && modalOverlay.classList.contains('open')) {
+          await renderModal(buildingId);
+        }
+        updateExportPreview();
+        if (window.ungarrisonedManager) {
+          window.ungarrisonedManager.refreshCount();
+          if (window.ungarrisonedManager.modal.classList.contains('open')) {
+            window.ungarrisonedManager.resetAndFetch();
+          }
+        }
+      } catch (err) {
+        console.warn('[Warboard] refreshBuilding error:', err);
+      }
+    }
+
+    // ============================================================
+    // UPDATE BUILDING SHIELDS (single building, map)
+    // ============================================================
+    function updateBuildingShields(buildingId) {
+      const shieldInfo = buildingShields[buildingId];
+      if (!shieldInfo) return;
+      const slotOccupancy = shieldInfo.slotOccupancy || [];
+      const maxShields = shieldInfo.max || 5;
+      const shieldsRow = mapEl.querySelector('.building-shields[data-building-id="' + buildingId + '"]');
+      if (!shieldsRow) return;
+      const currentIcons = shieldsRow.querySelectorAll('.shield-icon');
+      if (currentIcons.length !== maxShields) {
+        shieldsRow.innerHTML = '';
+        for (let i = 0; i < maxShields; i++) {
+          const shieldImg = document.createElement('img');
+          shieldImg.className = 'shield-icon';
+          shieldImg.dataset.index = i;
+          shieldImg.draggable = false;
+          const occupied = slotOccupancy[i] || false;
+          shieldImg.src = occupied ? SHIELD_GOLD : SHIELD_BLANK;
+          shieldImg.alt = occupied ? 'Filled shield' : 'Empty shield';
+          shieldsRow.appendChild(shieldImg);
+        }
+      } else {
+        currentIcons.forEach((img, i) => {
+          const occupied = slotOccupancy[i] || false;
+          const newSrc = occupied ? SHIELD_GOLD : SHIELD_BLANK;
+          if (img.src !== newSrc) {
+            img.src = newSrc;
+            img.alt = occupied ? 'Filled shield' : 'Empty shield';
+          }
+        });
+      }
+    }
+
+    // ============================================================
+    // UPDATE MODAL SHIELDS (directly update the modal header shields)
+    // ============================================================
+    function updateModalShields(buildingId) {
+      const shieldInfo = buildingShields[buildingId];
+      if (!shieldInfo) return;
+      const slotOccupancy = shieldInfo.slotOccupancy || [];
+      const maxShields = shieldInfo.max || 5;
+      const modalShieldsEl = document.getElementById('modalShields');
+      if (!modalShieldsEl) return;
+      const currentImgs = modalShieldsEl.querySelectorAll('img');
+      if (currentImgs.length !== maxShields) {
+        modalShieldsEl.innerHTML = '';
+        for (let i = 0; i < maxShields; i++) {
+          const img = document.createElement('img');
+          img.src = (slotOccupancy[i] || false) ? SHIELD_GOLD : SHIELD_BLANK;
+          img.alt = (slotOccupancy[i] || false) ? 'Filled shield' : 'Empty shield';
+          modalShieldsEl.appendChild(img);
+        }
+      } else {
+        currentImgs.forEach((img, i) => {
+          const occupied = slotOccupancy[i] || false;
+          const newSrc = occupied ? SHIELD_GOLD : SHIELD_BLANK;
+          if (img.src !== newSrc) {
+            img.src = newSrc;
+            img.alt = occupied ? 'Filled shield' : 'Empty shield';
+          }
+        });
+      }
+    }
+
+    // ============================================================
+    // AVATAR GENERATOR
+    // ============================================================
+    function getColorForName(name) {
+      const colors = ['#7c3aed', '#3b82f6', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#ef4444', '#6366f1', '#34d399', '#14b8a6'];
+      let hash = 0;
+      for (let i = 0; i < name.length; i++) {
+        hash = name.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      return colors[Math.abs(hash) % colors.length];
+    }
+    function generateAvatar(name) {
+      const firstLetter = name.charAt(0).toUpperCase() || '?';
+      return { letter: firstLetter, background: getColorForName(name) };
+    }
+
+    // ============================================================
+    // LOADING HELPER
+    // ============================================================
+    function setLoading(btn, loadingText = 'Loading') {
+      if (!btn) return null;
+      const original = btn.innerHTML;
+      btn.disabled = true;
+      btn.classList.add('btn-loading');
+      btn.innerHTML = `<span class="spinner-border-sm"></span> ${loadingText}<span class="spinner-dots"></span>`;
+      return function restore() {
+        btn.disabled = false;
+        btn.classList.remove('btn-loading');
+        btn.innerHTML = original;
+      };
+    }
+
+    // ============================================================
+    // PRELOAD & FETCH
+    // ============================================================
+    async function preloadImages() {
+      const imageUrls = [
+        ...BUILDINGS.map(b => IMAGE_BASE + b.image),
+        SHIELD_GOLD,
+        SHIELD_BLANK,
+        '/images/clan/map_background.png'
+      ];
+      await Promise.all(imageUrls.map(url => new Promise(resolve => {
+        const img = new Image();
+        img.onload = img.onerror = () => resolve();
+        img.src = url;
+      })));
+    }
+
+    async function fetchAllData() {
+      try {
+        const res = await fetch(API_BASE, { headers: { 'x-csrf-token': csrfToken } });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (!data.buildings || !Array.isArray(data.buildings)) throw new Error('Invalid response');
+        buildingsData = data.buildings;
+        window.buildingsData = buildingsData;
+        playersData = data.players || [];
+        const extRes = await fetch(API_BASE + '/external', { headers: { 'x-csrf-token': csrfToken } });
+        if (extRes.ok) externalPlayers = await extRes.json();
+        buildingsData.forEach(b => {
+          const slots = b.garrisonSlots || [];
+          garrisonData[b.id] = slots;
+          const filled = slots.filter(s => s.occupied).length;
+          buildingShields[b.id] = {
+            max: b.maxShields || b.capacity,
+            filled,
+            slotOccupancy: slots.map(s => s.occupied)
+          };
+        });
+        allDataLoaded = true;
+        return data;
+      } catch (e) {
+        console.error('[Warboard] Fetch error:', e);
+        mapEl.innerHTML = '<p class="text-muted" style="text-align:center;padding:20px;color:var(--danger);">Failed to load Warboard. Please refresh.</p>';
+        return null;
+      }
+    }
+
+    // ============================================================
+    // RENDER BUILDINGS
+    // ============================================================
+    function renderBuildings() {
+      if (!mapEl) return;
+      const fragment = document.createDocumentFragment();
+      BUILDINGS.forEach((b) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'building';
+        wrapper.dataset.id = b.id;
+        wrapper.style.left = b.x + '%';
+        wrapper.style.top = b.y + '%';
+        wrapper.style.width = b.width + '%';
+        wrapper.style.height = b.height + '%';
+        const img = document.createElement('img');
+        img.className = 'building-image';
+        img.src = IMAGE_BASE + b.image;
+        img.alt = b.label;
+        img.draggable = false;
+        wrapper.appendChild(img);
+        const overlay = document.createElement('div');
+        overlay.className = 'building-name-overlay';
+        const pill = document.createElement('span');
+        pill.className = 'name-pill';
+        pill.textContent = b.label;
+        overlay.appendChild(pill);
+        wrapper.appendChild(overlay);
+        const shieldsRow = document.createElement('div');
+        shieldsRow.className = 'building-shields';
+        shieldsRow.dataset.buildingId = b.id;
+        wrapper.appendChild(shieldsRow);
+        wrapper.addEventListener('click', () => handleBuildingClick(b));
+        fragment.appendChild(wrapper);
+      });
+      mapEl.innerHTML = '';
+      mapEl.appendChild(fragment);
+      updateAllShields();
+    }
+
+    function updateAllShields() {
+      BUILDINGS.forEach(b => {
+        updateBuildingShields(b.id);
+      });
+    }
+
+    // ============================================================
+    // BUILDING MODAL
+    // ============================================================
+    function handleBuildingClick(building) {
+      if (!allDataLoaded) { if (window.showToast) window.showToast('warning', 'Data not loaded yet.'); return; }
+      renderModal(building.id);
+    }
+    const modalOverlay = document.getElementById('buildingModal');
+    const modalName = document.getElementById('modalBuildingName');
+    const modalCapacity = document.getElementById('modalCapacity');
+    const modalShields = document.getElementById('modalShields');
+    const garrisonGrid = document.getElementById('garrisonGrid');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+
+    function closeModal() {
+      modalOverlay.classList.add('closing');
+      setTimeout(() => {
+        modalOverlay.classList.remove('open', 'closing');
+        document.body.style.overflow = '';
+      }, 200);
+    }
+    closeModalBtn.onclick = closeModal;
+    modalOverlay.onclick = (e) => { if (e.target === modalOverlay) closeModal(); };
+
+    async function fetchGarrisonSlots(buildingId) {
+      try {
+        const res = await fetch(API_BASE + '/garrison/' + buildingId, { headers: { 'x-csrf-token': csrfToken } });
+        if (res.ok) {
+          const data = await res.json();
+          const slots = data.garrisonSlots || [];
+          garrisonData[buildingId] = slots;
+          const filled = slots.filter(s => s.occupied).length;
+          const building = buildingsData.find(b => b.id === buildingId);
+          if (building) {
+            buildingShields[buildingId] = {
+              max: building.maxShields || building.capacity,
+              filled,
+              slotOccupancy: slots.map(s => s.occupied)
+            };
+          }
+          return slots;
+        }
+      } catch (e) { console.warn('Failed to fetch garrison', e); }
+      return [];
+    }
+
+    async function renderModal(buildingId) {
+      const building = buildingsData.find(b => b.id === buildingId);
+      if (!building) { if (window.showToast) window.showToast('error', 'Building not found'); return; }
+      currentBuildingId = buildingId;
+      modalName.textContent = building.name;
+      modalCapacity.textContent = building.capacity;
+      const slots = await fetchGarrisonSlots(buildingId);
+      const shieldInfo = buildingShields[buildingId] || { max: building.capacity, slotOccupancy: [] };
+      const slotOccupancy = shieldInfo.slotOccupancy || [];
+      const maxShields = building.maxShields || building.capacity;
+      modalShields.innerHTML = '';
+      for (let i = 0; i < maxShields; i++) {
+        const img = document.createElement('img');
+        img.src = (slotOccupancy[i] || false) ? SHIELD_GOLD : SHIELD_BLANK;
+        img.alt = (slotOccupancy[i] || false) ? 'Filled shield' : 'Empty shield';
+        modalShields.appendChild(img);
+      }
+      const fragment = document.createDocumentFragment();
+      slots.forEach(slot => {
+        const slotEl = createSlotElement(slot, buildingId);
+        fragment.appendChild(slotEl);
+      });
+      garrisonGrid.innerHTML = '';
+      garrisonGrid.appendChild(fragment);
+      modalOverlay.classList.remove('closing');
+      modalOverlay.classList.add('open');
+      document.body.style.overflow = 'hidden';
+      document.dispatchEvent(new CustomEvent('warboard:dm:buildingChanged', { detail: { buildingId } }));
+    }
+
+    // ============================================================
+    // CREATE SLOT ELEMENT (with compression on upload, and using global viewer)
+    // ============================================================
+    function createSlotElement(slot, buildingId) {
+      const div = document.createElement('div');
+      div.className = 'garrison-slot';
+      const slotNumber = slot.slot + 1;
+      if (!slot.occupied) {
+        div.classList.add('empty');
+        div.innerHTML = `
+          <div class="empty-content">
+            <i class="bi bi-plus-circle"></i>
+            <span>Garrison ${slotNumber}</span>
+          </div>
+        `;
+        div.addEventListener('click', () => openPlayerSelector(buildingId, slot.slot));
+        return div;
+      }
+      const player = slot.player;
+      const playerType = player.type || 'discord';
+      let playerId = null;
+      if (playerType === 'discord') {
+        playerId = player.user_id;
+      } else {
+        playerId = player.external_player_id;
+      }
+      const discordId = player.discordId || null;
+      const displayName = getDisplayName(player);
+
+      const avatarWrap = document.createElement('div');
+      avatarWrap.style.display = 'flex';
+      avatarWrap.style.alignItems = 'center';
+      avatarWrap.style.gap = '8px';
+      avatarWrap.style.width = '100%';
+      avatarWrap.style.justifyContent = 'center';
+
+      const avatar = document.createElement('img');
+      avatar.className = 'player-avatar';
+      if (playerType === 'external') {
+        avatar.src = '/images/avatars/external.png';
+        avatar.style.background = 'var(--glass-strong)';
+      } else {
+        avatar.src = player.avatar || 'https://cdn.discordapp.com/embed/avatars/0.png';
+        avatar.onerror = function() {
+          this.onerror = null;
+          this.src = 'https://cdn.discordapp.com/embed/avatars/' + Math.floor(Math.random() * 6) + '.png';
+        };
+      }
+      avatarWrap.appendChild(avatar);
+
+      // Upload button – uses internal user_id
+      const uploadBtn = document.createElement('button');
+      uploadBtn.className = 'btn btn-sm btn-ghost';
+      uploadBtn.style.padding = '2px 8px';
+      uploadBtn.style.fontSize = '0.65rem';
+      uploadBtn.innerHTML = '<i class="bi bi-upload"></i> Upload';
+      uploadBtn.title = 'Upload hero images';
+
+      if (!discordId && playerType !== 'external') {
+        uploadBtn.disabled = true;
+        uploadBtn.title = 'No Discord ID for hero uploads';
+      } else {
+        uploadBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const fileInput = document.createElement('input');
+          fileInput.type = 'file';
+          fileInput.accept = 'image/jpeg,image/png,image/webp';
+          fileInput.multiple = true;
+          fileInput.addEventListener('change', async (ev) => {
+            const files = ev.target.files;
+            if (!files || files.length === 0) return;
+            const restore = setLoading(uploadBtn, 'Uploading Heroes...');
+            try {
+              const compressedFiles = [];
+              for (const file of files) {
+                let compressedFile = file;
+                if (typeof ImageCompressor !== 'undefined') {
+                  try {
+                    const result = await ImageCompressor.compress(file, {
+                      maxWidth: 800,
+                      maxHeight: 800,
+                      maxFileSize: MAX_FILE_SIZE,
+                      quality: 0.8,
+                      format: 'webp',
+                      preserveOriginalFormat: false,
+                      skipIfSmaller: false,
+                      minDimension: 128
+                    });
+                    compressedFile = result;
+                  } catch (err) {
+                    console.warn('[Warboard] Compression failed, using original:', err);
+                  }
+                }
+                compressedFiles.push(compressedFile);
+              }
+              const formData = new FormData();
+              for (const f of compressedFiles) formData.append('images', f);
+              formData.append('playerType', playerType);
+              if (playerType === 'discord') {
+                formData.append('userId', playerId);
+              } else {
+                formData.append('externalPlayerId', playerId);
+              }
+              const res = await fetch(API_BASE + '/heroes', {
+                method: 'POST',
+                headers: { 'x-csrf-token': csrfToken },
+                body: formData
+              });
+              if (res.ok) {
+                const data = await res.json();
+                const gallery = div.querySelector('.hero-gallery');
+                if (gallery) {
+                  await loadHeroImagesForPlayer(playerType, playerId, gallery, player, buildingId);
+                }
+                socket.emit('warboard:hero_uploaded', { buildingId: buildingId });
+                if (window.showToast) {
+                  window.showToast('success', data.inserted.length + ' hero image(s) uploaded.');
+                }
+              } else {
+                const err = await res.json();
+                if (window.showToast) {
+                  window.showToast('error', err.error || 'Upload failed');
+                }
+              }
+            } catch (err) {
+              console.error('[Warboard] Upload error:', err);
+              if (window.showToast) {
+                window.showToast('error', 'Upload failed: ' + err.message);
+              }
+            } finally {
+              if (restore) restore();
+            }
+          });
+          fileInput.click();
+        });
+      }
+      avatarWrap.appendChild(uploadBtn);
+      div.appendChild(avatarWrap);
+
+      const name = document.createElement('div');
+      name.className = 'player-name';
+      name.textContent = playerType === 'external' ? displayName + ' (External)' : displayName;
+      div.appendChild(name);
+
+      if (player.might) {
+        const might = document.createElement('div');
+        might.className = 'player-might';
+        might.textContent = formatMight(player.might) + ' Might';
+        div.appendChild(might);
+      }
+
+      // Hero gallery
+      const galleryContainer = document.createElement('div');
+      galleryContainer.style.display = 'flex';
+      galleryContainer.style.flexDirection = 'column';
+      galleryContainer.style.alignItems = 'center';
+      galleryContainer.style.gap = '4px';
+      galleryContainer.style.width = '100%';
+
+      const gallery = document.createElement('div');
+      gallery.className = 'hero-gallery';
+      const playerKey = (playerType === 'discord' ? 'd_' : 'e_') + playerId;
+      gallery.id = 'hero-gallery-' + playerKey;
+      gallery.style.width = '100%';
+      gallery.style.justifyContent = 'center';
+      galleryContainer.appendChild(gallery);
+
+      // View All – opens player_heroes.ejs (new tab)
+      const viewAll = document.createElement('div');
+      viewAll.style.fontSize = '0.7rem';
+      viewAll.style.marginTop = '2px';
+      const viewAllLink = document.createElement('a');
+      viewAllLink.href = '#';
+      viewAllLink.textContent = 'View All';
+      viewAllLink.style.color = 'var(--accent-cyan)';
+      viewAllLink.style.textDecoration = 'underline';
+      viewAllLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        window.open(
+          '/api/warboard/player/' +
+            encodeURIComponent(playerType) +
+            '/' +
+            encodeURIComponent(playerId) +
+            '/heroes',
+          '_blank'
+        );
+      });
+      viewAll.appendChild(viewAllLink);
+      galleryContainer.appendChild(viewAll);
+      div.appendChild(galleryContainer);
+
+      // Load heroes
+      if (playerId) {
+        loadHeroImagesForPlayer(playerType, playerId, gallery, player, buildingId);
+      } else {
+        gallery.innerHTML = '<span class="text-muted" style="font-size:0.6rem;">No ID</span>';
+      }
+
+      // Actions: Change Might, Remove
+      const actions = document.createElement('div');
+      actions.className = 'slot-actions';
+      const changeBtn = document.createElement('button');
+      changeBtn.textContent = '⚔ Change Might';
+      changeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openMightModal(player, buildingId, 'Change Might');
+      });
+      actions.appendChild(changeBtn);
+
+      const removeBtn = document.createElement('button');
+      removeBtn.className = 'remove-btn';
+      removeBtn.textContent = '🗑 Remove';
+      removeBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!confirm('Remove ' + displayName + ' from Garrison slot ' + slotNumber + '?')) return;
+        const restore = setLoading(removeBtn, 'Removing');
+        try {
+          const res = await fetch(API_BASE + '/garrison/' + buildingId + '/' + slot.slot, {
+            method: 'DELETE',
+            headers: { 'x-csrf-token': csrfToken }
+          });
+          if (res.ok) {
+            if (window.showToast) window.showToast('success', displayName + ' removed');
+            await fullRefreshAfterAction();
+            if (modalOverlay.classList.contains('open')) await renderModal(buildingId);
+          } else {
+            const err = await res.json();
+            if (window.showToast) window.showToast('error', err.error || 'Failed to remove');
+          }
+        } catch (e) {
+          if (window.showToast) window.showToast('error', 'Network error');
+        }
+        if (restore) restore();
+      });
+      actions.appendChild(removeBtn);
+      div.appendChild(actions);
+      return div;
+    }
+
+    // ============================================================
+    // HERO IMAGES LOADER (shared)
+    // ============================================================
+    async function loadHeroImagesForPlayer(playerType, playerId, container, playerInfo, buildingId) {
+      if (!playerId) {
+        container.innerHTML = '<span class="text-muted" style="font-size:0.6rem;">No ID</span>';
+        return;
+      }
+      try {
+        const url = API_BASE + '/heroes?type=' + encodeURIComponent(playerType) + '&id=' + encodeURIComponent(playerId);
+        const res = await fetch(url, { headers: { 'x-csrf-token': csrfToken } });
+        if (res.ok) {
+          const images = await res.json();
+          container.innerHTML = '';
+          if (images.length === 0) {
+            const placeholder = document.createElement('span');
+            placeholder.className = 'text-muted';
+            placeholder.style.fontSize = '0.6rem';
+            placeholder.textContent = 'No Hero Images';
+            container.appendChild(placeholder);
+            return;
+          }
+          const display = images.slice(0, 3);
+          display.forEach(img => {
+            const thumb = document.createElement('img');
+            thumb.className = 'hero-thumb';
+            thumb.src = img.image_path;
+            thumb.alt = 'Hero';
+            thumb.loading = 'lazy';
+            thumb.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openHeroViewer(playerType, playerId, getDisplayName(playerInfo), playerInfo?.might, buildingId, images);
+            });
+            container.appendChild(thumb);
+          });
+        } else {
+          container.innerHTML = '<span class="text-muted" style="font-size:0.6rem;">Error loading</span>';
+        }
+      } catch (e) {
+        console.warn('Failed to load hero images', e);
+        container.innerHTML = '<span class="text-muted" style="font-size:0.6rem;">Error</span>';
+      }
+    }
+
+    // ============================================================
+    // PLAYER SELECTOR (with bifurcated sections)
+    // ============================================================
+    const selectorOverlay = document.getElementById('playerSelector');
+    const selectorList = document.getElementById('selectorList');
+    const selectorSearch = document.getElementById('selectorSearch');
+    let selectedBuildingId = null;
+    let selectedSlot = null;
+
+    function openPlayerSelector(buildingId, slot) {
+      selectedBuildingId = buildingId;
+      selectedSlot = slot;
+      selectorOverlay.classList.add('open');
+      renderSelectorList('');
+      selectorSearch.value = '';
+      selectorSearch.focus();
+    }
+    function openPlayerSelectorForChange(buildingId, slot) { openPlayerSelector(buildingId, slot); }
+
+    function closePlayerSelector() {
+      selectorOverlay.classList.remove('open');
+      pendingMove = null;
+      if (window.selectorMode === 'ungarrisoned') {
+        if (window.ungarrisonedManager) {
+          window.ungarrisonedManager.modal.classList.add('open');
+          window.ungarrisonedManager.resetAndFetch();
+        }
+      }
+      window.selectorMode = null;
+      selectedBuildingId = null;
+      selectedSlot = null;
+    }
+
+    let searchTimeout = null;
+    selectorSearch.addEventListener('input', function() {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(() => renderSelectorList(this.value), 200);
+    });
+    selectorOverlay.addEventListener('click', (e) => { if (e.target === selectorOverlay) closePlayerSelector(); });
+
+    async function getPlayerGarrison(type, id) {
+      for (const [buildingId, slots] of Object.entries(garrisonData)) {
+        const found = slots.find(s => {
+          if (!s.occupied || !s.player) return false;
+          if (s.player.type !== type) return false;
+          if (type === 'discord') return s.player.discordId === id;
+          else return s.player.external_player_id === id;
+        });
+        if (found) {
+          const building = buildingsData.find(b => b.id === buildingId);
+          return building ? { buildingId, buildingName: building.name, slot: found.slot } : null;
+        }
+      }
+      return null;
+    }
+
+    // ============================================================
+    // SHARED MIGHT MODAL (original, with single handler and proper z-index/overlay handling)
+    // ============================================================
+    let currentMightContext = null;
+    let previousModalState = { building: false, ungarrisoned: false, selector: false };
+
+    // Modal open/close helpers for Might modal
+    function showMightModal() {
+      const modal = document.getElementById('mightModal');
+      modal.style.display = 'flex';
+      modal.classList.remove('closing');
+      modal.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function hideMightModal() {
+      const modal = document.getElementById('mightModal');
+      modal.classList.remove('open');
+      modal.classList.add('closing');
+      setTimeout(() => {
+        modal.style.display = '';
+        modal.classList.remove('closing');
+      }, 200);
+      document.body.style.overflow = '';
+    }
+
+    function openMightModal(player, buildingId, actionLabel) {
+      // Save current modal states and close all other modals
+      const buildingModal = document.getElementById('buildingModal');
+      const ungarrisonedModal = document.getElementById('ungarrisonedModal');
+      const playerSelector = document.getElementById('playerSelector');
+
+      previousModalState.building = buildingModal.classList.contains('open');
+      previousModalState.ungarrisoned = ungarrisonedModal.classList.contains('open');
+      previousModalState.selector = playerSelector.classList.contains('open');
+
+      if (previousModalState.building) buildingModal.classList.remove('open');
+      if (previousModalState.ungarrisoned) ungarrisonedModal.classList.remove('open');
+      if (previousModalState.selector) playerSelector.classList.remove('open');
+
+      const modal = document.getElementById('mightModal');
+      const title = document.getElementById('mightModalTitle');
+      const input = document.getElementById('mightInput');
+      const addBtn = document.getElementById('mightAddBtn');
+
+      title.textContent = actionLabel || 'Enter Might';
+      input.value = player.might || '';
+      addBtn.textContent = actionLabel === 'Change Might' ? 'Update' : 'Add';
+
+      currentMightContext = {
+        mode: actionLabel === 'Assign Player' ? 'assign' : 'edit',
+        player: player,
+        buildingId: buildingId,
+        wasUngarrisonedOpen: previousModalState.ungarrisoned,
+        wasBuildingOpen: previousModalState.building,
+        wasSelectorOpen: previousModalState.selector
+      };
+
+      if (player) {
+        currentMightContext.playerName = getDisplayName(player);
+      }
+
+      // Single handler for the add button
+      addBtn.onclick = null; // remove old
+      addBtn.onclick = async function() {
+        const might = input.value.trim();
+        if (!might) {
+          if (window.showToast) window.showToast('warning', 'Enter a might value');
+          return;
+        }
+        const restore = setLoading(addBtn, 'Saving');
+        try {
+          let playerType = player.type || 'discord';
+          let playerId = player.user_id || player.external_player_id;
+          if (!playerId) {
+            // fallback for ungarrisoned players
+            playerId = player.id;
+            playerType = player.player_type;
+          }
+          if (currentMightContext.mode === 'assign') {
+            await doAssignPlayer(
+              currentMightContext.buildingId,
+              pendingAssignment ? pendingAssignment.slot : null,
+              playerType,
+              playerId,
+              getDisplayName(player),
+              might,
+              true
+            );
+          } else {
+            // Update might
+            const res = await fetch(API_BASE + '/players/might', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+              body: JSON.stringify({ playerType, playerId, might })
+            });
+            if (res.ok) {
+              if (window.showToast) window.showToast('success', 'Might updated');
+              closeAllModals();
+              await fullRefreshAfterAction();
+              // Reopen previous modal if needed
+              if (currentMightContext.wasUngarrisonedOpen) {
+                window.ungarrisonedManager.modal.classList.add('open');
+                window.ungarrisonedManager.resetAndFetch();
+              } else if (currentMightContext.wasBuildingOpen && currentBuildingId) {
+                await renderModal(currentBuildingId);
+              }
+            } else {
+              const err = await res.json();
+              if (window.showToast) window.showToast('error', err.error || 'Update failed');
+            }
+          }
+        } catch (e) {
+          if (window.showToast) window.showToast('error', 'Network error');
+        }
+        if (restore) restore();
+      };
+
+      // Back and close buttons
+      const backBtn = document.getElementById('mightBackBtn');
+      const closeBtn = document.getElementById('mightModalCloseBtn');
+      backBtn.onclick = function() {
+        hideMightModal();
+        // Reopen previous modal
+        if (currentMightContext.wasUngarrisonedOpen) {
+          window.ungarrisonedManager.modal.classList.add('open');
+          window.ungarrisonedManager.resetAndFetch();
+        } else if (currentMightContext.wasBuildingOpen && currentBuildingId) {
+          renderModal(currentBuildingId);
+        } else if (currentMightContext.wasSelectorOpen) {
+          document.getElementById('playerSelector').classList.add('open');
+        }
+      };
+      closeBtn.onclick = function() {
+        hideMightModal();
+        if (currentMightContext.wasUngarrisonedOpen) {
+          window.ungarrisonedManager.modal.classList.add('open');
+          window.ungarrisonedManager.resetAndFetch();
+        } else if (currentMightContext.wasBuildingOpen && currentBuildingId) {
+          renderModal(currentBuildingId);
+        } else if (currentMightContext.wasSelectorOpen) {
+          document.getElementById('playerSelector').classList.add('open');
+        }
+      };
+      modal.onclick = function(e) {
+        if (e.target === modal) {
+          hideMightModal();
+          if (currentMightContext.wasUngarrisonedOpen) {
+            window.ungarrisonedManager.modal.classList.add('open');
+            window.ungarrisonedManager.resetAndFetch();
+          } else if (currentMightContext.wasBuildingOpen && currentBuildingId) {
+            renderModal(currentBuildingId);
+          } else if (currentMightContext.wasSelectorOpen) {
+            document.getElementById('playerSelector').classList.add('open');
+          }
+        }
+      };
+
+      showMightModal();
+      input.focus();
+    }
+
+    // ============================================================
+    // FULL REFRESH AFTER ACTION (ensures everything syncs after changes)
+    // ============================================================
+    async function fullRefreshAfterAction() {
+      await fetchAllData();
+      renderBuildings();
+      updateExportPreview();
+      if (window.ungarrisonedManager) {
+        window.ungarrisonedManager.refreshCount();
+        if (window.ungarrisonedManager.modal.classList.contains('open')) {
+          window.ungarrisonedManager.resetAndFetch();
+        }
+      }
+    }
+
+    // ============================================================
+    // REFRESH WARBOARD DATA (Manual refresh button)
+    // ============================================================
+    async function refreshWarboardData(button) {
+      if (button) {
+        button.disabled = true;
+        button.innerHTML = '<i class="bi bi-arrow-repeat"></i> Refreshing...';
+      }
+
+      try {
+        await fetchAllData();
+        renderBuildings();
+        updateExportPreview();
+
+        if (currentBuildingId && modalOverlay.classList.contains('open')) {
+          await renderModal(currentBuildingId);
+        }
+
+        if (window.ungarrisonedManager) {
+          // Always refresh the player list, regardless of modal state
+          await window.ungarrisonedManager.resetAndFetch();
+          // Also update the count badge
+          window.ungarrisonedManager.refreshCount();
+        }
+
+        if (window.showToast) {
+          window.showToast('success', 'Warboard refreshed');
+        }
+      } catch (err) {
+        console.error(err);
+        if (window.showToast) {
+          window.showToast('error', 'Failed to refresh');
+        }
+      } finally {
+        if (button) {
+          button.disabled = false;
+          button.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Refresh';
+        }
+      }
+    }
+
+    // ============================================================
+    // RENDER SELECTOR LIST (bifurcated)
+    // ============================================================
+    async function renderSelectorList(query) {
+      const lower = query.toLowerCase();
+      if (window.selectorMode === 'ungarrisoned') {
+        const ungarrisonedIds = new Set(window.ungarrisonedManager?.allPlayers?.map(p => 
+          p.player_type === 'discord' ? p.user_id : p.external_player_id
+        ) || []);
+        const garrisonMap = {};
+        const garrisonedIds = new Set();
+        for (const [buildingId, slots] of Object.entries(garrisonData)) {
+          slots.forEach(s => {
+            if (s.occupied && s.player) {
+              const id = s.player.type === 'discord' ? s.player.user_id : s.player.external_player_id;
+              garrisonedIds.add(id);
+              if (!garrisonMap[id]) {
+                garrisonMap[id] = { buildingId, buildingName: getBuildingName(buildingId), slot: s.slot };
+              }
+            }
+          });
+        }
+
+        // Available players (not in ungarrisoned and not in garrison)
+        const discordAvailable = playersData
+          .filter(p => !ungarrisonedIds.has(p.discordId) && !garrisonedIds.has(p.discordId) && getDisplayName(p).toLowerCase().includes(lower))
+          .map(p => ({ ...p, type: 'discord' }));
+
+        const externalAvailable = externalPlayers
+          .filter(p => !ungarrisonedIds.has(p.id) && !garrisonedIds.has(p.id) && getDisplayName(p).toLowerCase().includes(lower))
+          .map(p => ({ ...p, type: 'external', id: p.id, username: p.player_name, discordId: p.discord_id, might: p.might, avatar: '/images/avatars/external.png' }));
+
+        // Already assigned players
+        const assigned = [];
+        for (const [id, info] of Object.entries(garrisonMap)) {
+          let p = playersData.find(p => p.discordId == id);
+          if (p) {
+            assigned.push({ ...p, type: 'discord', garrisonInfo: info });
+          } else {
+            let ext = externalPlayers.find(e => e.id == id);
+            if (ext) {
+              assigned.push({ ...ext, type: 'external', id: ext.id, username: ext.player_name, discordId: ext.discord_id, might: ext.might, avatar: '/images/avatars/external.png', garrisonInfo: info });
+            }
+          }
+        }
+        const filteredAssigned = assigned.filter(p => getDisplayName(p).toLowerCase().includes(lower));
+
+        const fragment = document.createDocumentFragment();
+
+        // Available section
+        const availablePlayers = [...discordAvailable, ...externalAvailable];
+        if (availablePlayers.length > 0) {
+          const header = document.createElement('div');
+          header.className = 'group-header available';
+          header.innerHTML = `📋 Available Players <span class="count">${availablePlayers.length}</span>`;
+          fragment.appendChild(header);
+          availablePlayers.forEach(p => {
+            const item = document.createElement('div');
+            item.className = 'selector-player';
+            const avatar = document.createElement('img');
+            avatar.src = p.avatar || 'https://cdn.discordapp.com/embed/avatars/0.png';
+            avatar.onerror = function() { this.src = 'https://cdn.discordapp.com/embed/avatars/0.png'; };
+            item.appendChild(avatar);
+            const info = document.createElement('div');
+            info.className = 'info';
+            const name = document.createElement('div');
+            name.className = 'name';
+            name.textContent = getDisplayName(p) + (p.type === 'external' ? ' (External)' : '');
+            info.appendChild(name);
+            if (p.might) {
+              const sub = document.createElement('div');
+              sub.style.fontSize = '0.8rem';
+              sub.style.color = 'var(--text-muted)';
+              sub.textContent = formatMight(p.might) + ' Might';
+              info.appendChild(sub);
+            }
+            item.appendChild(info);
+            item.addEventListener('click', () => {
+              // Add to ungarrisoned
+              const playerType = p.type;
+              const playerId = p.type === 'discord' ? p.discordId : p.id;
+              fetch(`${API_BASE}/ungarrisoned`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+                body: JSON.stringify({ playerType, playerId, playerName: getDisplayName(p) })
+              })
+              .then(res => {
+                if (res.ok) {
+                  if (window.showToast) window.showToast('success', 'Player added to ungarrisoned');
+                  closePlayerSelector();
+                  if (window.ungarrisonedManager) {
+                    window.ungarrisonedManager.modal.classList.add('open');
+                    window.ungarrisonedManager.resetAndFetch();
+                  }
+                } else {
+                  return res.json().then(err => { throw new Error(err.error || 'Failed to add'); });
+                }
+              })
+              .catch(err => {
+                if (window.showToast) window.showToast('error', err.message);
+              });
+            });
+            fragment.appendChild(item);
+          });
+        }
+
+        // Assigned section
+        if (filteredAssigned.length > 0) {
+          const header = document.createElement('div');
+          header.className = 'group-header assigned';
+          header.innerHTML = `🏰 Already Garrisoned <span class="count">${filteredAssigned.length}</span>`;
+          fragment.appendChild(header);
+          filteredAssigned.forEach(p => {
+            const item = document.createElement('div');
+            item.className = 'selector-player';
+            const avatar = document.createElement('img');
+            avatar.src = p.avatar || 'https://cdn.discordapp.com/embed/avatars/0.png';
+            avatar.onerror = function() { this.src = 'https://cdn.discordapp.com/embed/avatars/0.png'; };
+            item.appendChild(avatar);
+            const info = document.createElement('div');
+            info.className = 'info';
+            const name = document.createElement('div');
+            name.className = 'name';
+            name.textContent = getDisplayName(p) + (p.type === 'external' ? ' (External)' : '');
+            info.appendChild(name);
+            if (p.might) {
+              const sub = document.createElement('div');
+              sub.style.fontSize = '0.8rem';
+              sub.style.color = 'var(--text-muted)';
+              sub.textContent = formatMight(p.might) + ' Might';
+              info.appendChild(sub);
+            }
+            if (p.garrisonInfo) {
+              const statusDiv = document.createElement('div');
+              statusDiv.className = 'assigned-info';
+              statusDiv.innerHTML = '<i class="bi bi-pin-map"></i> ' + p.garrisonInfo.buildingName + ' • Slot ' + (p.garrisonInfo.slot + 1);
+              info.appendChild(statusDiv);
+            }
+            item.appendChild(info);
+            const moveBtn = document.createElement('button');
+            moveBtn.className = 'move-btn';
+            moveBtn.textContent = 'Move →';
+            moveBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openBuildingSelectorForMove(p);
+            });
+            item.appendChild(moveBtn);
+            fragment.appendChild(item);
+          });
+        }
+
+        selectorList.innerHTML = '';
+        if (fragment.children.length === 0) {
+          selectorList.innerHTML = '<p class="text-muted" style="padding:20px;text-align:center;">No players available.</p>';
+        } else {
+          selectorList.appendChild(fragment);
+        }
+        return;
+      }
+
+      // Default mode: building assignment (existing logic)
+      const currentAssignedDiscord = (garrisonData[selectedBuildingId] || [])
+        .filter(s => s.occupied && s.player?.type === 'discord')
+        .map(s => s.player.discordId);
+      const currentAssignedExternal = (garrisonData[selectedBuildingId] || [])
+        .filter(s => s.occupied && s.player?.type === 'external')
+        .map(s => s.player.external_player_id);
+
+      const discordPlayers = playersData
+        .filter(p => !currentAssignedDiscord.includes(p.discordId) && getDisplayName(p).toLowerCase().includes(lower))
+        .map(p => ({ ...p, type: 'discord' }));
+
+      const externalPlayersFiltered = externalPlayers
+        .filter(p => !currentAssignedExternal.includes(p.id) && getDisplayName(p).toLowerCase().includes(lower))
+        .map(p => ({ ...p, type: 'external', id: p.id, username: p.player_name, discordId: p.discord_id, might: p.might, avatar: '/images/avatars/external.png' }));
+
+      const fragment = document.createDocumentFragment();
+
+      function renderGroup(title, players) {
+        if (players.length === 0) return;
+        const header = document.createElement('div');
+        header.className = 'group-header';
+        header.textContent = title;
+        fragment.appendChild(header);
+        players.forEach(p => {
+          const item = document.createElement('div');
+          item.className = 'selector-player';
+          const avatar = document.createElement('img');
+          avatar.src = p.avatar || 'https://cdn.discordapp.com/embed/avatars/0.png';
+          avatar.onerror = function() { this.src = 'https://cdn.discordapp.com/embed/avatars/0.png'; };
+          item.appendChild(avatar);
+          const info = document.createElement('div');
+          info.className = 'info';
+          const name = document.createElement('div');
+          name.className = 'name';
+          name.textContent = getDisplayName(p) + (p.type === 'external' ? ' (External)' : '');
+          info.appendChild(name);
+          if (p.might) {
+            const sub = document.createElement('div');
+            sub.style.fontSize = '0.8rem';
+            sub.style.color = 'var(--text-muted)';
+            sub.textContent = formatMight(p.might) + ' Might';
+            info.appendChild(sub);
+          }
+          getPlayerGarrison(p.type, p.type === 'discord' ? p.discordId : p.id).then(existing => {
+            if (existing) {
+              const statusDiv = document.createElement('div');
+              statusDiv.className = 'assigned-info';
+              statusDiv.innerHTML = '<i class="bi bi-pin-map"></i> Garrisoned: ' + existing.buildingName + ' • Slot ' + (existing.slot + 1);
+              info.appendChild(statusDiv);
+              const moveBtn = document.createElement('button');
+              moveBtn.className = 'move-btn';
+              moveBtn.textContent = 'Move';
+              moveBtn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                pendingMove = { buildingId: existing.buildingId, slot: existing.slot };
+                assignPlayer(selectedBuildingId, selectedSlot, p.type, p.type === 'discord' ? p.discordId : p.id, getDisplayName(p), p.might, false);
+              });
+              item.appendChild(moveBtn);
+            } else {
+              item.addEventListener('click', () => {
+                assignPlayer(selectedBuildingId, selectedSlot, p.type, p.type === 'discord' ? p.discordId : p.id, getDisplayName(p), p.might, true);
+                closePlayerSelector();
+              });
+            }
+          });
+          item.appendChild(info);
+          fragment.appendChild(item);
+        });
+      }
+
+      renderGroup('Discord Members', discordPlayers);
+      renderGroup('External Players', externalPlayersFiltered);
+
+      selectorList.innerHTML = '';
+      selectorList.appendChild(fragment);
+    }
+
+    // ============================================================
+    // OPEN BUILDING SELECTOR FOR MOVE
+    // ============================================================
+    function openBuildingSelectorForMove(player) {
+      const buildingModal = document.getElementById('assignBuildingModal');
+      const playerNameEl = document.getElementById('assignBuildingPlayerName').querySelector('strong');
+      playerNameEl.textContent = getDisplayName(player) + ' (Move)';
+      const list = document.getElementById('assignBuildingList');
+      list.innerHTML = '';
+      const availableBuildings = buildingsData.filter(b => {
+        const slots = garrisonData[b.id] || [];
+        return slots.some(s => !s.occupied);
+      });
+      if (availableBuildings.length === 0) {
+        list.innerHTML = '<p class="text-muted">No buildings with free slots.</p>';
+      } else {
+        availableBuildings.forEach(b => {
+          const div = document.createElement('div');
+          div.className = 'selector-player';
+          div.innerHTML = `
+            <div class="info">${b.name} (${b.capacity} slots)</div>
+            <button class="btn btn-sm btn-primary">Select</button>
+          `;
+          div.querySelector('button').addEventListener('click', () => {
+            buildingModal.classList.remove('open');
+            const slotModal = document.getElementById('assignSlotModal');
+            document.getElementById('assignSlotBuildingName').querySelector('strong').textContent = b.name;
+            const slotList = document.getElementById('assignSlotList');
+            slotList.innerHTML = '';
+            const slots = garrisonData[b.id] || [];
+            slots.forEach((slot, idx) => {
+              const div2 = document.createElement('div');
+              div2.className = 'selector-player';
+              const status = slot.occupied ? '❌ Occupied' : '✅ Empty';
+              div2.innerHTML = `
+                <div class="info">Slot ${idx+1} — ${status}</div>
+                ${!slot.occupied ? '<button class="btn btn-sm btn-primary">Assign</button>' : ''}
+              `;
+              if (!slot.occupied) {
+                div2.querySelector('button').addEventListener('click', () => {
+                  const currentGarrison = player.garrisonInfo;
+                  fetch(API_BASE + '/garrison/' + currentGarrison.buildingId + '/' + currentGarrison.slot, {
+                    method: 'DELETE',
+                    headers: { 'x-csrf-token': csrfToken }
+                  })
+                  .then(res => {
+                    if (res.ok) {
+                      return fetch(API_BASE + '/garrison', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+                        body: JSON.stringify({
+                          buildingId: b.id,
+                          slot: idx,
+                          playerType: player.type,
+                          userId: player.type === 'discord' ? player.discordId : undefined,
+                          externalPlayerId: player.type === 'external' ? player.id : undefined,
+                          might: player.might || null,
+                          username: getDisplayName(player)
+                        })
+                      });
+                    } else {
+                      throw new Error('Failed to remove from current garrison');
+                    }
+                  })
+                  .then(res => {
+                    if (res.ok) {
+                      if (window.showToast) window.showToast('success', 'Player moved to ' + b.name);
+                      slotModal.classList.remove('open');
+                      fullRefreshAfterAction().then(() => {
+                        if (modalOverlay.classList.contains('open')) renderModal(b.id);
+                      });
+                    } else {
+                      return res.json().then(err => { throw new Error(err.error || 'Failed to assign'); });
+                    }
+                  })
+                  .catch(err => {
+                    if (window.showToast) window.showToast('error', err.message);
+                  });
+                });
+              }
+              slotList.appendChild(div2);
+            });
+            slotModal.classList.add('open');
+            document.getElementById('closeAssignSlotBtn').onclick = () => slotModal.classList.remove('open');
+            slotModal.onclick = (e) => { if (e.target === slotModal) slotModal.classList.remove('open'); };
+          });
+          list.appendChild(div);
+        });
+      }
+      buildingModal.classList.add('open');
+      document.getElementById('closeAssignBuildingBtn').onclick = () => buildingModal.classList.remove('open');
+      buildingModal.onclick = (e) => { if (e.target === buildingModal) buildingModal.classList.remove('open'); };
+    }
+
+    // ============================================================
+    // ASSIGN PLAYER (uses might modal)
+    // ============================================================
+    function assignPlayer(buildingId, slot, playerType, id, username, might, showToast) {
+      pendingAssignment = { buildingId, slot, playerType, id, username, showToast };
+      const player = { type: playerType, user_id: playerType === 'discord' ? id : null, external_player_id: playerType === 'external' ? id : null, username: username, might: might };
+      openMightModal(player, buildingId, 'Assign Player');
+    }
+
+    async function doAssignPlayer(buildingId, slot, playerType, id, username, might, showToast) {
+      const btn = document.getElementById('mightAddBtn');
+      const restore = setLoading(btn, 'Assigning');
+      try {
+        if (pendingMove) {
+          const delRes = await fetch(API_BASE + '/garrison/' + pendingMove.buildingId + '/' + pendingMove.slot, {
+            method: 'DELETE',
+            headers: { 'x-csrf-token': csrfToken }
+          });
+          if (!delRes.ok) {
+            const err = await delRes.json();
+            if (window.showToast) window.showToast('error', err.error || 'Failed to remove from original slot.');
+            pendingMove = null;
+            return;
+          }
+        }
+
+        const payload = { buildingId, slot, playerType };
+        if (playerType === 'discord') {
+          payload.userId = id;
+          payload.username = username;
+          payload.might = might;
+        } else {
+          payload.externalPlayerId = id;
+          payload.might = might;
+        }
+        const res = await fetch(API_BASE + '/garrison', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          if (showToast && window.showToast) window.showToast('success', 'Player assigned' + (pendingMove ? ' (moved)' : ''));
+          pendingMove = null;
+          closeAllModals();
+          await fullRefreshAfterAction();
+          if (modalOverlay.classList.contains('open')) await renderModal(buildingId);
+          if (selectorOverlay.classList.contains('open')) closePlayerSelector();
+        } else {
+          const err = await res.json();
+          if (window.showToast) window.showToast('error', err.error || 'Assignment failed');
+        }
+      } catch (e) {
+        if (window.showToast) window.showToast('error', 'Network error');
+      } finally {
+        if (pendingMove) pendingMove = null;
+        if (restore) restore();
+      }
+    }
+
+    // ============================================================
+    // EXTERNAL PLAYER MODALS (unchanged)
+    // ============================================================
+    function openExternalPlayerModal() {
+      document.getElementById('externalPlayerModal').classList.add('open');
+      document.getElementById('ext-player-name').value = '';
+      document.getElementById('ext-discord-id').value = '';
+      document.getElementById('ext-might').value = '';
+    }
+    function closeExternalPlayerModal() {
+      document.getElementById('externalPlayerModal').classList.remove('open');
+    }
+    document.getElementById('external-player-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const player_name = document.getElementById('ext-player-name').value.trim();
+      const discord_id = document.getElementById('ext-discord-id').value.trim() || null;
+      const might = document.getElementById('ext-might').value.trim() || null;
+      if (!player_name) { if (window.showToast) window.showToast('warning', 'Player name is required'); return; }
+      const restore = setLoading(document.querySelector('#external-player-form .btn-primary'), 'Adding');
+      try {
+        const res = await fetch(API_BASE + '/external', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+          body: JSON.stringify({ player_name, discord_id, might })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          externalPlayers.push({ id: data.id, player_name, discord_id, might });
+          closeExternalPlayerModal();
+          if (selectorOverlay.classList.contains('open')) renderSelectorList(selectorSearch.value);
+          updateExportPreview();
+          if (window.showToast) window.showToast('success', 'External player added');
+        } else {
+          const err = await res.json();
+          if (window.showToast) window.showToast('error', err.error || 'Failed to add');
+        }
+      } catch (e) { if (window.showToast) window.showToast('error', 'Network error'); }
+      if (restore) restore();
+    });
+
+    function openExternalManagerModal() {
+      document.getElementById('externalManagerModal').classList.add('open');
+      renderExternalManagerList('');
+    }
+    function closeExternalManagerModal() {
+      document.getElementById('externalManagerModal').classList.remove('open');
+    }
+    let extManagerTimeout = null;
+    document.getElementById('externalManagerSearch').addEventListener('input', function() {
+      clearTimeout(extManagerTimeout);
+      extManagerTimeout = setTimeout(() => renderExternalManagerList(this.value), 200);
+    });
+
+    function renderExternalManagerList(query) {
+      const list = document.getElementById('externalManagerList');
+      const totalEl = document.getElementById('externalManagerTotal');
+      const search = (query || document.getElementById('externalManagerSearch').value).toLowerCase();
+      const assignmentMap = {};
+      for (const [buildingId, slots] of Object.entries(garrisonData)) {
+        const building = buildingsData.find(b => b.id === buildingId);
+        if (!building) continue;
+        slots.forEach(s => {
+          if (s.occupied && s.player?.type === 'external' && s.player.external_player_id) {
+            assignmentMap[s.player.external_player_id] = { buildingName: building.name, slot: s.slot };
+          }
+        });
+      }
+      const filtered = externalPlayers.filter(p =>
+        getDisplayName(p).toLowerCase().includes(search) ||
+        (p.discord_id && p.discord_id.includes(search))
+      );
+      totalEl.textContent = filtered.length + ' player' + (filtered.length !== 1 ? 's' : '');
+      if (filtered.length === 0) {
+        list.innerHTML = `
+          <div class="ext-empty-state">
+            <i class="bi bi-person-x"></i>
+            <h4>No External Players Found</h4>
+            <p>Add external players using the "Add External Player" button above.</p>
+          </div>
+        `;
+        return;
+      }
+      const fragment = document.createDocumentFragment();
+      filtered.forEach((p, index) => {
+        const assigned = assignmentMap[p.id];
+        const avatar = generateAvatar(p.player_name);
+        const card = document.createElement('div');
+        card.className = 'ext-player-card';
+        card.dataset.id = p.id;
+        card.style.animation = 'fadeInUp 0.3s ease forwards';
+        card.style.animationDelay = (index * 0.05) + 's';
+        const left = document.createElement('div');
+        left.className = 'left';
+        const avatarWrap = document.createElement('div');
+        avatarWrap.className = 'avatar-wrap';
+        avatarWrap.style.background = avatar.background;
+        avatarWrap.textContent = avatar.letter;
+        left.appendChild(avatarWrap);
+        const info = document.createElement('div');
+        info.className = 'info';
+        const name = document.createElement('div');
+        name.className = 'name';
+        name.textContent = getDisplayName(p);
+        info.appendChild(name);
+        const details = document.createElement('div');
+        details.className = 'details';
+        if (p.discord_id) {
+          const badge = document.createElement('span');
+          badge.className = 'badge';
+          badge.innerHTML = '<i class="bi bi-discord"></i> ' + p.discord_id;
+          details.appendChild(badge);
+        }
+        if (p.might) {
+          const badge = document.createElement('span');
+          badge.className = 'badge';
+          badge.textContent = '⚔️ ' + formatMight(p.might);
+          details.appendChild(badge);
+        }
+        if (assigned) {
+          const badge = document.createElement('span');
+          badge.className = 'assigned-badge';
+          badge.textContent = '🏰 ' + assigned.buildingName + ' (Slot ' + (assigned.slot + 1) + ')';
+          details.appendChild(badge);
+        } else {
+          const badge = document.createElement('span');
+          badge.className = 'badge';
+          badge.textContent = 'Not assigned';
+          details.appendChild(badge);
+        }
+        info.appendChild(details);
+        left.appendChild(info);
+        card.appendChild(left);
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'delete-btn';
+        deleteBtn.innerHTML = '<i class="bi bi-trash3"></i> Delete';
+        deleteBtn.addEventListener('click', () => confirmDeleteExternalPlayer(p, assigned, card));
+        actions.appendChild(deleteBtn);
+        card.appendChild(actions);
+        fragment.appendChild(card);
+        if (index < filtered.length - 1) {
+          const divider = document.createElement('div');
+          divider.className = 'ext-divider';
+          fragment.appendChild(divider);
+        }
+      });
+      list.innerHTML = '';
+      list.appendChild(fragment);
+    }
+
+    async function confirmDeleteExternalPlayer(player, assignment, card) {
+      if (assignment) {
+        if (!confirm('This player is currently assigned to ' + assignment.buildingName + ' (Slot ' + (assignment.slot + 1) + ').\nRemove & Delete?')) return;
+        const buildingId = buildingsData.find(b => b.name === assignment.buildingName)?.id;
+        if (buildingId !== undefined) {
+          const delRes = await fetch(API_BASE + '/garrison/' + buildingId + '/' + assignment.slot, {
+            method: 'DELETE',
+            headers: { 'x-csrf-token': csrfToken }
+          });
+          if (!delRes.ok) { if (window.showToast) window.showToast('error', 'Failed to remove from garrison'); return; }
+          await fullRefreshAfterAction();
+        }
+      } else {
+        if (!confirm('Are you sure you want to permanently delete:\n\n' + getDisplayName(player) + '\n\nThis action cannot be undone.')) return;
+      }
+      const restore = setLoading(card?.querySelector('.delete-btn'), 'Deleting');
+      try {
+        const res = await fetch(API_BASE + '/external/' + player.id, {
+          method: 'DELETE',
+          headers: { 'x-csrf-token': csrfToken }
+        });
+        if (res.ok) {
+          externalPlayers = externalPlayers.filter(p => p.id !== player.id);
+          if (card && card.parentNode) {
+            card.style.opacity = '0';
+            card.style.transform = 'translateX(-20px)';
+            setTimeout(() => {
+              if (card.parentNode) card.remove();
+              const totalEl = document.getElementById('externalManagerTotal');
+              const remaining = externalPlayers.length;
+              totalEl.textContent = remaining + ' player' + (remaining !== 1 ? 's' : '');
+              if (remaining === 0) {
+                const list = document.getElementById('externalManagerList');
+                list.innerHTML = `
+                  <div class="ext-empty-state">
+                    <i class="bi bi-person-x"></i>
+                    <h4>No External Players Found</h4>
+                    <p>Add external players using the "Add External Player" button above.</p>
+                  </div>
+                `;
+              }
+            }, 250);
+          }
+          if (window.showToast) window.showToast('success', 'External Player deleted.');
+          if (selectorOverlay.classList.contains('open')) renderSelectorList(selectorSearch.value);
+          await fullRefreshAfterAction();
+        } else {
+          const err = await res.json();
+          if (window.showToast) window.showToast('error', err.error || 'Failed to delete');
+        }
+      } catch (e) { if (window.showToast) window.showToast('error', 'Network error'); }
+      if (restore) restore();
+    }
+
+    // ============================================================
+    // REFRESH & HELPERS
+    // ============================================================
+    function getBuildingName(id) {
+      const b = buildingsData.find(b => b.id === id);
+      return b ? b.name : id;
+    }
+
+    // ============================================================
+    // EXPORT PREVIEW
+    // ============================================================
+    let exportTimeout = null;
+    function updateExportPreview() {
+      clearTimeout(exportTimeout);
+      exportTimeout = setTimeout(() => {
+        const dateInput = document.getElementById('war-date');
+        const everyoneToggle = document.getElementById('everyone-toggle');
+        const date = dateInput.value;
+        const dateFormatted = date ? new Date(date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Unknown date';
+        const includeEveryone = everyoneToggle.checked;
+        let html = '';
+        if (includeEveryone) html += '@everyone\n\n';
+        html += '⚔️ WARBOARD - New Setup\n';
+        html += '📅 Clan War: ' + dateFormatted + '\n\n';
+        const exportData = buildExportDataFromState();
+        exportData.buildings.forEach(b => {
+          const color = BUILDING_COLORS[b.id] || 'var(--accent-cyan)';
+          html += '<div class="building-card ' + b.id + '" style="border-left-color: ' + color + ';">';
+          html += '<div class="building-header"><span style="color: ' + color + ';">' + b.name + '</span> <span class="capacity-badge">(' + b.filled + '/' + b.capacity + ')</span></div>';
+          if (b.players.length === 0) {
+            html += '<div class="text-muted" style="font-size:0.8rem; font-style:italic;">_empty_</div>';
+          } else {
+            b.players.forEach(p => {
+              html += '<div class="player-line">';
+              html += '<span class="player-name">' + p.displayName + '</span>';
+              if (p.might) html += '<span class="player-might">(' + p.might + ')</span>';
+              if (p.type === 'external') html += '<span class="player-external">(External)</span>';
+              html += '</div>';
+            });
+          }
+          html += '</div>';
+        });
+        html += '<div style="font-weight:600; margin-top:8px;">TOTAL: ' + exportData.totalFilled + '/' + exportData.totalCapacity + ' players</div>';
+        exportPreview.innerHTML = html;
+        copyBtn.disabled = false;
+      }, 150);
+    }
+
+    function buildExportDataFromState() {
+      const buildingOrder = [
+        'boathouse', 'docks', 'eastern_bridge', 'central_bridge', 'western_bridge',
+        'main_gate', 'scriptorium', 'laboratory', 'tower_of_elements', 'tower_of_foresight', 'citadel'
+      ];
+      const exportBuildings = [];
+      let totalFilled = 0, totalCapacity = 0;
+      buildingOrder.forEach(id => {
+        const building = buildingsData.find(b => b.id === id);
+        if (!building) return;
+        const slots = garrisonData[id] || [];
+        const players = slots.filter(s => s.occupied).map(s => {
+          const p = s.player;
+          let displayName = getDisplayName(p);
+          let mention = '';
+          let might = p.might || null;
+          let type = p.type || 'discord';
+          if (type === 'external') {
+            displayName = displayName || 'External';
+            mention = p.discordId ? '<@' + p.discordId + '>' : displayName;
+          } else {
+            const discordUser = playersData.find(d => d.discordId === p.discordId);
+            mention = discordUser ? '<@' + p.discordId + '>' : '';
+          }
+          return { displayName, mention, might: might ? formatMight(might) : null, type };
+        });
+        exportBuildings.push({
+          id: building.id,
+          name: building.name,
+          capacity: building.capacity,
+          filled: players.length,
+          players
+        });
+        totalFilled += players.length;
+        totalCapacity += building.capacity;
+      });
+      return { buildings: exportBuildings, totalFilled, totalCapacity };
+    }
+
+    function copyExport() {
+      const dateInput = document.getElementById('war-date');
+      const everyoneToggle = document.getElementById('everyone-toggle');
+      const date = dateInput.value;
+      const dateFormatted = date ? new Date(date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Unknown date';
+      const includeEveryone = everyoneToggle.checked;
+      let lines = [];
+      if (includeEveryone) lines.push('@everyone');
+      lines.push('');
+      lines.push('⚔️ WARBOARD - New Setup');
+      lines.push('📅 Clan War: ' + dateFormatted);
+      lines.push('');
+      const exportData = buildExportDataFromState();
+      exportData.buildings.forEach(b => {
+        lines.push('## ' + b.name + ' (' + b.filled + '/' + b.capacity + ')');
+        if (b.players.length === 0) lines.push('_(empty)_');
+        else b.players.forEach(p => lines.push(p.mention || p.displayName));
+        lines.push('');
+      });
+      lines.push('TOTAL: ' + exportData.totalFilled + '/' + exportData.totalCapacity + ' players');
+      const exportText = lines.join('\n');
+      if (!navigator.clipboard) {
+        const textarea = document.createElement('textarea');
+        textarea.value = exportText;
+        document.body.appendChild(textarea);
+        textarea.select();
+        try { document.execCommand('copy'); if (window.showToast) window.showToast('success', 'Warboard setup copied.'); } catch (e) { if (window.showToast) window.showToast('error', 'Failed to copy.'); }
+        document.body.removeChild(textarea);
+        return;
+      }
+      navigator.clipboard.writeText(exportText).then(() => {
+        if (window.showToast) window.showToast('success', 'Warboard setup copied.');
+      }).catch(() => {
+        if (window.showToast) window.showToast('error', 'Failed to copy.');
+      });
+    }
+
+    // ============================================================
+    // WARBOARD LOGS NAVIGATION
+    // ============================================================
+    document.getElementById('warboardLogsBtn').addEventListener('click', () => {
+      window.location.href = '/warboard/logs';
+    });
+
+    // Refresh button event listener
+    document.getElementById('refreshWarboardBtn').addEventListener('click', function () {
+      refreshWarboardData(this);
+    });
+
+    // ============================================================
+    // UNGARRISONED MANAGER – with frontend filtering
+    // ============================================================
+    class UngarrisonedManager {
+      constructor() {
+        this.modal = document.getElementById('ungarrisonedModal');
+        this.list = document.getElementById('ungarrisonedList');
+        this.search = document.getElementById('ungarrisonedSearch');
+        this.sort = document.getElementById('ungarrisonedSort');
+        this.countDisplay = document.getElementById('ungarrisonedCountDisplay');
+        this.totalBadge = document.getElementById('ungarrisonedTotal');
+        this.countBadge = document.getElementById('ungarrisonedCount');
+        this.loader = document.getElementById('ungarrisonedLoader');
+        this.error = document.getElementById('ungarrisonedError');
+        this.errorMsg = document.getElementById('ungarrisonedErrorMsg');
+
+        this.page = 0;
+        this.limit = 20;
+        this.hasMore = true;
+        this.loading = false;
+        this.allPlayers = [];
+        this.currentSort = 'added_at_desc';
+        this.currentSearch = '';
+
+        this.bindEvents();
+        this.fetchInitial();
+        this.refreshCount();
+      }
+
+      bindEvents() {
+        document.getElementById('ungarrisonedBtn').addEventListener('click', () => this.open());
+        document.getElementById('closeUngarrisonedBtn').addEventListener('click', () => this.close());
+        this.modal.addEventListener('click', (e) => { if (e.target === this.modal) this.close(); });
+
+        let searchTimeout;
+        this.search.addEventListener('input', () => {
+          clearTimeout(searchTimeout);
+          searchTimeout = setTimeout(() => {
+            this.currentSearch = this.search.value;
+            this.resetAndFetch();
+          }, 300);
+        });
+
+        this.sort.addEventListener('change', () => {
+          this.currentSort = this.sort.value;
+          this.resetAndFetch();
+        });
+
+        this.list.addEventListener('scroll', () => {
+          if (this.list.scrollTop + this.list.clientHeight >= this.list.scrollHeight - 50) {
+            if (this.hasMore && !this.loading) this.fetchMore();
+          }
+        });
+
+        document.getElementById('retryUngarrisonedBtn').addEventListener('click', () => this.fetchInitial());
+      }
+
+      open() {
+        this.modal.classList.add('open');
+        document.body.style.overflow = 'hidden';
+        if (this.allPlayers.length === 0) this.fetchInitial();
+      }
+
+      close() {
+        this.modal.classList.remove('open');
+        document.body.style.overflow = '';
+      }
+
+      async resetAndFetch() {
+        this.page = 0;
+        this.allPlayers = [];
+        this.hasMore = true;
+        this.list.innerHTML = '';
+        await this.fetchMore(true);
+        // Also update the count badge after fetching
+        this.refreshCount();
+      }
+
+      async fetchInitial() {
+        await this.resetAndFetch();
+      }
+
+      async fetchMore(reset = false) {
+        if (this.loading) return;
+        this.loading = true;
+        this.showLoader(true);
+        this.hideError();
+
+        try {
+          const params = new URLSearchParams({
+            limit: this.limit,
+            offset: this.page * this.limit,
+            search: this.currentSearch,
+            sort: this.getSortField(),
+            order: this.getSortOrder()
+          });
+          const res = await fetch(`${API_BASE}/ungarrisoned?${params}`, {
+            headers: { 'x-csrf-token': csrfToken }
+          });
+          if (!res.ok) throw new Error('Failed to fetch');
+          const data = await res.json();
+          console.log('Ungarrisoned fetched:', data);
+          if (reset) {
+            this.allPlayers = data.players || [];
+            this.hasMore = data.hasMore || false;
+            this.renderAll();
+          } else {
+            this.allPlayers = this.allPlayers.concat(data.players || []);
+            this.hasMore = data.hasMore || false;
+            this.appendPlayers(data.players || []);
+          }
+          this.updateCounts(data.total || this.allPlayers.length);
+          this.page++;
+        } catch (err) {
+          console.error('Ungarrisoned fetch error:', err);
+          this.showError(err.message);
+        } finally {
+          this.loading = false;
+          this.showLoader(false);
+        }
+      }
+
+      renderAll() {
+        this.list.innerHTML = '';
+        // Apply filtering based on sort option
+        let playersToRender = [...this.allPlayers];
+        if (this.currentSort === 'type_discord') {
+          playersToRender = playersToRender.filter(p => p.player_type === 'discord');
+        } else if (this.currentSort === 'type_external') {
+          playersToRender = playersToRender.filter(p => p.player_type === 'external');
+        }
+        // Also apply search filter (already applied in fetch)
+        if (this.currentSearch) {
+          const lower = this.currentSearch.toLowerCase();
+          playersToRender = playersToRender.filter(p => getDisplayName(p).toLowerCase().includes(lower));
+        }
+
+        if (playersToRender.length === 0) {
+          this.list.appendChild(this.createAddCard());
+          return;
+        }
+        playersToRender.forEach(p => {
+          const card = this.createPlayerCard(p);
+          this.list.appendChild(card);
+        });
+        this.list.appendChild(this.createAddCard());
+      }
+
+      appendPlayers(players) {
+        // This is used for infinite scroll; we just append and then ensure add card at end
+        if (players.length === 0) return;
+        players.forEach(p => {
+          const card = this.createPlayerCard(p);
+          this.list.appendChild(card);
+        });
+        const addCard = this.list.querySelector('.garrison-slot.empty');
+        if (addCard) this.list.removeChild(addCard);
+        this.list.appendChild(this.createAddCard());
+      }
+
+      createPlayerCard(player) {
+        const div = document.createElement('div');
+        div.className = 'garrison-slot';
+        const playerType = player.player_type;
+        const playerId = playerType === 'discord' ? player.user_id : player.external_player_id;
+        const displayName = getDisplayName(player);
+        const might = player.might || player.ext_might || null;
+        const avatar = player.avatar || '/images/avatars/default.png';
+
+        const avatarWrap = document.createElement('div');
+        avatarWrap.style.display = 'flex';
+        avatarWrap.style.alignItems = 'center';
+        avatarWrap.style.gap = '8px';
+        avatarWrap.style.width = '100%';
+        avatarWrap.style.justifyContent = 'center';
+
+        const avatarImg = document.createElement('img');
+        avatarImg.className = 'player-avatar';
+        avatarImg.src = avatar;
+        avatarImg.onerror = function() { this.src = '/images/avatars/default.png'; };
+        avatarWrap.appendChild(avatarImg);
+
+        // Upload button
+        const uploadBtn = document.createElement('button');
+        uploadBtn.className = 'btn btn-sm btn-ghost';
+        uploadBtn.style.padding = '2px 8px';
+        uploadBtn.style.fontSize = '0.65rem';
+        uploadBtn.innerHTML = '<i class="bi bi-upload"></i> Upload';
+        uploadBtn.title = 'Upload hero images';
+        const discordId = player.discord_id || player.ext_discord_id || null;
+        if (!discordId && playerType !== 'external') {
+          uploadBtn.disabled = true;
+          uploadBtn.title = 'No Discord ID for hero uploads';
+        } else {
+          uploadBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.uploadHero(player, uploadBtn);
+          });
+        }
+        avatarWrap.appendChild(uploadBtn);
+        div.appendChild(avatarWrap);
+
+        const name = document.createElement('div');
+        name.className = 'player-name';
+        name.textContent = displayName + (playerType === 'external' ? ' (External)' : '');
+        div.appendChild(name);
+
+        if (might) {
+          const mightDiv = document.createElement('div');
+          mightDiv.className = 'player-might';
+          mightDiv.textContent = formatMight(might) + ' Might';
+          div.appendChild(mightDiv);
+        }
+
+        // Hero gallery
+        const galleryContainer = document.createElement('div');
+        galleryContainer.style.display = 'flex';
+        galleryContainer.style.flexDirection = 'column';
+        galleryContainer.style.alignItems = 'center';
+        galleryContainer.style.gap = '4px';
+        galleryContainer.style.width = '100%';
+        const gallery = document.createElement('div');
+        gallery.className = 'hero-gallery';
+        gallery.style.width = '100%';
+        gallery.style.justifyContent = 'center';
+        galleryContainer.appendChild(gallery);
+
+        // View All – opens player_heroes.ejs (new tab)
+        const viewAll = document.createElement('div');
+        viewAll.style.fontSize = '0.7rem';
+        viewAll.style.marginTop = '2px';
+        const viewAllLink = document.createElement('a');
+        viewAllLink.href = '#';
+        viewAllLink.textContent = 'View All';
+        viewAllLink.style.color = 'var(--accent-cyan)';
+        viewAllLink.style.textDecoration = 'underline';
+        viewAllLink.addEventListener('click', (e) => {
+          e.preventDefault();
+          window.open(
+            '/api/warboard/player/' +
+              encodeURIComponent(playerType) +
+              '/' +
+              encodeURIComponent(playerId) +
+              '/heroes',
+            '_blank'
+          );
+        });
+        viewAll.appendChild(viewAllLink);
+        galleryContainer.appendChild(viewAll);
+        div.appendChild(galleryContainer);
+
+        if (playerId) {
+          loadHeroImagesForPlayer(playerType, playerId, gallery, player, 'Ungarrisoned');
+        } else {
+          gallery.innerHTML = '<span class="text-muted" style="font-size:0.6rem;">No ID</span>';
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'slot-actions';
+        const assignBtn = document.createElement('button');
+        assignBtn.textContent = '🏰 Assign';
+        assignBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.openAssignFlow(player);
+        });
+        actions.appendChild(assignBtn);
+
+        const changeBtn = document.createElement('button');
+        changeBtn.textContent = '⚔ Change Might';
+        changeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openMightModal(player, null, 'Change Might');
+        });
+        actions.appendChild(changeBtn);
+
+        const removeBtn = document.createElement('button');
+        removeBtn.className = 'remove-btn';
+        removeBtn.textContent = '🗑 Remove';
+        removeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.removePlayer(player);
+        });
+        actions.appendChild(removeBtn);
+        div.appendChild(actions);
+        return div;
+      }
+
+      async uploadHero(player, uploadButton) {
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/jpeg,image/png,image/webp';
+        fileInput.multiple = true;
+        fileInput.addEventListener('change', async (ev) => {
+          const files = ev.target.files;
+          if (!files || files.length === 0) return;
+          const restore = setLoading(uploadButton, 'Uploading Heroes...');
+          try {
+            const compressedFiles = [];
+            for (const file of files) {
+              let f = file;
+              if (typeof ImageCompressor !== 'undefined') {
+                try {
+                  f = await ImageCompressor.compress(file, {
+                    maxWidth: 800, maxHeight: 800, maxFileSize: MAX_FILE_SIZE,
+                    quality: 0.8, format: 'webp', preserveOriginalFormat: false,
+                    skipIfSmaller: false, minDimension: 128
+                  });
+                } catch (e) {}
+              }
+              compressedFiles.push(f);
+            }
+            const formData = new FormData();
+            for (const f of compressedFiles) formData.append('images', f);
+            const playerType = player.player_type;
+            const playerId = playerType === 'discord' ? player.user_id : player.external_player_id;
+            formData.append('playerType', playerType);
+            if (playerType === 'discord') {
+              formData.append('userId', playerId);
+            } else {
+              formData.append('externalPlayerId', playerId);
+            }
+            const res = await fetch(API_BASE + '/heroes', {
+              method: 'POST',
+              headers: { 'x-csrf-token': csrfToken },
+              body: formData
+            });
+            if (res.ok) {
+              const data = await res.json();
+              if (window.showToast) window.showToast('success', data.inserted.length + ' hero image(s) uploaded.');
+              // Refresh the gallery
+              const gallery = uploadButton.closest('.garrison-slot').querySelector('.hero-gallery');
+              if (gallery) {
+                loadHeroImagesForPlayer(playerType, playerId, gallery, player, 'Ungarrisoned');
+              }
+              if (this.modal.classList.contains('open')) this.resetAndFetch();
+            } else {
+              const err = await res.json();
+              if (window.showToast) window.showToast('error', err.error || 'Upload failed');
+            }
+          } catch (e) {
+            if (window.showToast) window.showToast('error', 'Upload error');
+          }
+          if (restore) restore();
+        });
+        fileInput.click();
+      }
+
+      removePlayer(player) {
+        if (!confirm(`Remove ${getDisplayName(player)} from ungarrisoned?`)) return;
+        const playerType = player.player_type;
+        const playerId = playerType === 'discord' ? player.user_id : player.external_player_id;
+        fetch(`${API_BASE}/ungarrisoned/${playerType}/${playerId}`, {
+          method: 'DELETE',
+          headers: { 'x-csrf-token': csrfToken }
+        })
+        .then(res => {
+          if (res.ok) {
+            if (window.showToast) window.showToast('success', 'Player removed from ungarrisoned');
+            this.resetAndFetch();
+          } else {
+            return res.json().then(err => { throw new Error(err.error || 'Delete failed'); });
+          }
+        })
+        .catch(err => {
+          if (window.showToast) window.showToast('error', err.message);
+        });
+      }
+
+      openAssignFlow(player) {
+        const buildingModal = document.getElementById('assignBuildingModal');
+        const playerNameEl = document.getElementById('assignBuildingPlayerName').querySelector('strong');
+        playerNameEl.textContent = getDisplayName(player);
+        const list = document.getElementById('assignBuildingList');
+        list.innerHTML = '';
+        const availableBuildings = buildingsData.filter(b => {
+          const slots = garrisonData[b.id] || [];
+          return slots.some(s => !s.occupied);
+        });
+        if (availableBuildings.length === 0) {
+          list.innerHTML = '<p class="text-muted">No buildings with free slots.</p>';
+        } else {
+          availableBuildings.forEach(b => {
+            const div = document.createElement('div');
+            div.className = 'selector-player';
+            div.innerHTML = `
+              <div class="info">${b.name} (${b.capacity} slots)</div>
+              <button class="btn btn-sm btn-primary">Select</button>
+            `;
+            div.querySelector('button').addEventListener('click', () => {
+              this.selectBuildingForAssign(player, b.id);
+            });
+            list.appendChild(div);
+          });
+        }
+        buildingModal.classList.add('open');
+        document.getElementById('closeAssignBuildingBtn').onclick = () => buildingModal.classList.remove('open');
+        buildingModal.onclick = (e) => { if (e.target === buildingModal) buildingModal.classList.remove('open'); };
+      }
+
+      selectBuildingForAssign(player, buildingId) {
+        document.getElementById('assignBuildingModal').classList.remove('open');
+        const slotModal = document.getElementById('assignSlotModal');
+        const buildingName = getBuildingName(buildingId);
+        document.getElementById('assignSlotBuildingName').querySelector('strong').textContent = buildingName;
+        const list = document.getElementById('assignSlotList');
+        list.innerHTML = '';
+        const slots = garrisonData[buildingId] || [];
+        slots.forEach((slot, idx) => {
+          const div = document.createElement('div');
+          div.className = 'selector-player';
+          const status = slot.occupied ? '❌ Occupied' : '✅ Empty';
+          div.innerHTML = `
+            <div class="info">Slot ${idx+1} — ${status}</div>
+            ${!slot.occupied ? '<button class="btn btn-sm btn-primary">Assign</button>' : ''}
+          `;
+          if (!slot.occupied) {
+            div.querySelector('button').addEventListener('click', () => {
+              this.doAssign(player, buildingId, idx);
+            });
+          }
+          list.appendChild(div);
+        });
+        slotModal.classList.add('open');
+        document.getElementById('closeAssignSlotBtn').onclick = () => slotModal.classList.remove('open');
+        slotModal.onclick = (e) => { if (e.target === slotModal) slotModal.classList.remove('open'); };
+      }
+
+      async doAssign(player, buildingId, slot) {
+        const playerType = player.player_type;
+        const playerId = playerType === 'discord' ? player.user_id : player.external_player_id;
+        const might = player.might || player.ext_might || null;
+        try {
+          const res = await fetch(`${API_BASE}/ungarrisoned/assign`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+            body: JSON.stringify({ buildingId, slot, playerType, playerId, might })
+          });
+          if (res.ok) {
+            if (window.showToast) window.showToast('success', 'Player assigned to ' + getBuildingName(buildingId));
+            closeAllModals();
+            await fullRefreshAfterAction();
+            if (modalOverlay.classList.contains('open')) await renderModal(buildingId);
+            if (this.modal.classList.contains('open')) this.resetAndFetch();
+          } else {
+            const err = await res.json();
+            if (window.showToast) window.showToast('error', err.error || 'Assignment failed');
+          }
+        } catch (e) {
+          if (window.showToast) window.showToast('error', 'Network error');
+        }
+      }
+
+      createAddCard() {
+        const div = document.createElement('div');
+        div.className = 'garrison-slot empty';
+        div.style.cursor = 'pointer';
+        div.style.justifyContent = 'center';
+        div.innerHTML = `
+          <div class="empty-content">
+            <i class="bi bi-plus-circle"></i>
+            <span>Add Ungarrisoned Player</span>
+          </div>
+        `;
+        div.addEventListener('click', () => this.openAddPlayerSelector());
+        return div;
+      }
+
+      openAddPlayerSelector() {
+        this.modal.classList.remove('open');
+        document.body.style.overflow = '';
+        window.selectorMode = 'ungarrisoned';
+        selectedBuildingId = null;
+        selectedSlot = null;
+        selectorOverlay.classList.add('open');
+        renderSelectorList('');
+        selectorSearch.value = '';
+        requestAnimationFrame(() => {
+          selectorSearch.focus();
+        });
+      }
+
+      getSortField() {
+        const map = {
+          'added_at_desc': 'u.added_at',
+          'added_at_asc': 'u.added_at',
+          'might_desc': 'COALESCE(ps.might, ep.might)',
+          'might_asc': 'COALESCE(ps.might, ep.might)',
+          'name_asc': 'COALESCE(du.username, ep.player_name)',
+          'name_desc': 'COALESCE(du.username, ep.player_name)',
+          'type_discord': 'u.player_type',
+          'type_external': 'u.player_type'
+        };
+        return map[this.currentSort] || 'u.added_at';
+      }
+
+      getSortOrder() {
+        const desc = ['added_at_desc', 'might_desc', 'name_desc'];
+        return desc.includes(this.currentSort) ? 'DESC' : 'ASC';
+      }
+
+      updateCounts(total) {
+        this.countDisplay.textContent = total + ' players';
+        this.totalBadge.textContent = total;
+        this.countBadge.textContent = total;
+        document.getElementById('ungarrisonedCount').textContent = total;
+      }
+
+      refreshCount() {
+        fetch(`${API_BASE}/ungarrisoned?limit=1&offset=0&countOnly=true`, {
+          headers: { 'x-csrf-token': csrfToken }
+        })
+        .then(res => res.json())
+        .then(data => {
+          if (data.total !== undefined) this.updateCounts(data.total);
+        })
+        .catch(() => {});
+      }
+
+      showLoader(show) {
+        this.loader.style.display = show ? 'grid' : 'none';
+        if (!show) this.loader.innerHTML = '';
+      }
+      showError(msg) { this.error.style.display = 'block'; this.errorMsg.textContent = msg; }
+      hideError() { this.error.style.display = 'none'; }
+    }
+
+    // ============================================================
+    // INIT
+    // ============================================================
+    async function init() {
+      await preloadImages();
+      initSocket();
+      const data = await fetchAllData();
+      if (!data) return;
+      renderBuildings();
+      updateExportPreview();
+      const map = document.getElementById('clanMap');
+      if (map) map.classList.add('ready');
+      const loader = document.getElementById('hc-loading-screen');
+      if (loader) {
+        loader.classList.add('fade-out');
+        setTimeout(() => { if (loader.parentNode) loader.remove(); }, 500);
+      }
+      document.dispatchEvent(new Event('warboard:dataLoaded'));
+      window.ungarrisonedManager = new UngarrisonedManager();
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      const today = new Date();
+      const year = today.getFullYear();
+      const month = String(today.getMonth() + 1).padStart(2, '0');
+      const day = String(today.getDate()).padStart(2, '0');
+      document.getElementById('war-date').value = year + '-' + month + '-' + day;
+      document.getElementById('war-date').addEventListener('change', updateExportPreview);
+      document.getElementById('everyone-toggle').addEventListener('change', updateExportPreview);
+      document.getElementById('copy-export-btn').addEventListener('click', copyExport);
+      closePlayerSelector();
+      document.getElementById('buildingModal').classList.remove('open');
+      document.getElementById('externalPlayerModal').classList.remove('open');
+      document.getElementById('externalManagerModal').classList.remove('open');
+      init();
+    });
+  </script>
+</body>
+</html>

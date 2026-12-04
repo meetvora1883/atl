@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('partials/head', { title: 'Console & Logs' }) %>
+</head>
+<body>
+  <%- include('partials/loading-screen') %>
+  <div class="app-shell">
+    <%- include('partials/sidebar', { active: 'console' }) %>
+    <div class="main-wrap">
+      <%- include('partials/topbar') %>
+      <div class="container page-content">
+        <h2 style="margin-bottom:20px;">Real-time Console</h2>
+
+        <div class="glass card">
+          <!-- Toolbar: search, level, filter, actions -->
+          <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; align-items:center;">
+            <input id="log-search" type="text" placeholder="Search logs..." style="flex:1; min-width:150px; padding:8px 12px; background:rgba(255,255,255,0.04); border:1px solid var(--glass-border); border-radius:8px; color:var(--text-primary);" />
+            
+            <select id="log-level" style="padding:8px 12px; background:rgba(255,255,255,0.04); border:1px solid var(--glass-border); border-radius:8px; color:var(--text-primary);">
+              <option value="">All Levels</option>
+              <option value="info">Info</option>
+              <option value="warning">Warning</option>
+              <option value="error">Error</option>
+              <option value="debug">Debug</option>
+            </select>
+
+            <!-- Filter dropdown (rendered by HyperCity.Dropdown) -->
+            <div id="console-filter-dropdown" style="min-width:160px;"></div>
+
+            <button class="btn btn-ghost btn-sm" onclick="clearLogs()">Clear</button>
+            <button class="btn btn-primary btn-sm" onclick="downloadLogs()"><i class="bi bi-download"></i> Download</button>
+            <button class="btn btn-primary btn-sm" onclick="loadLogs()"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+          </div>
+
+          <!-- Log container -->
+          <div id="logs-container" style="background:rgba(0,0,0,0.4); border-radius:8px; padding:8px; font-family:var(--font-mono); font-size:0.75rem; max-height:500px; overflow-y:auto; color:var(--text-muted); white-space:pre-wrap; word-break:break-all;">
+            <div style="color:var(--accent-cyan);">[INFO] Loading logs...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <%- include('partials/scripts') %>
+
+  <!-- Inline styles for console page -->
+  <style>
+    .container.page-content {
+      max-width: 100% !important;
+      padding: 12px 16px !important;
+    }
+    .glass.card {
+      padding: 12px !important;
+    }
+    #logs-container {
+      font-size: 0.7rem !important;
+      line-height: 1.4 !important;
+      max-height: 65vh !important;
+    }
+    #logs-container div {
+      padding: 2px 4px;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+    }
+    #logs-container div:last-child {
+      border-bottom: none;
+    }
+    .log-level-info { color: var(--accent-cyan); }
+    .log-level-warning { color: var(--accent-amber); }
+    .log-level-error { color: var(--danger); }
+    .log-level-debug { color: var(--text-muted); }
+    .log-level-api { color: var(--accent-purple); }
+    .timestamp { color: var(--text-muted); opacity:0.6; margin-right:8px; }
+    @media (max-width: 768px) {
+      #logs-container { max-height: 50vh; font-size:0.65rem !important; }
+    }
+    .btn-xs {
+      padding: 2px 8px;
+      font-size: 0.7rem;
+    }
+  </style>
+
+  <script>
+    // CSRF token injected from backend
+    const CSRF_TOKEN = "<%= csrfToken %>";
+
+    // ------------------------------------------------------------
+    // Filter dropdown options (excludes "Scheduler")
+    // ------------------------------------------------------------
+    const filterOptions = [
+      { label: 'Default (Console + API Errors)', value: '' },
+      { label: 'All', value: 'all' },
+      { label: 'Console', value: 'console' },
+      { label: 'API (all requests)', value: 'api' },
+      { label: 'API Errors', value: 'api-errors' },
+      { label: 'Audit', value: 'audit' },
+      { label: 'Guild', value: 'guild' },
+      { label: 'Warboard', value: 'warboard' },
+      { label: 'Roles', value: 'roles' },
+      { label: 'Owner', value: 'owner' },
+      { label: 'Failed Logins', value: 'failed-login' },
+      { label: 'System', value: 'system' },
+      { label: 'DM', value: 'dm' },
+      { label: 'Flag Calls', value: 'flags' }
+    ];
+
+    let dropdownInstance;
+
+    function initFilterDropdown() {
+      if (typeof HyperCity === 'undefined' || typeof HyperCity.Dropdown !== 'function') {
+        console.warn('HyperCity.Dropdown not loaded – using fallback select');
+        const container = document.getElementById('console-filter-dropdown');
+        const select = document.createElement('select');
+        select.id = 'console-filter-select';
+        select.style.cssText = 'padding:8px 12px; background:rgba(255,255,255,0.04); border:1px solid var(--glass-border); border-radius:8px; color:var(--text-primary);';
+        filterOptions.forEach(opt => {
+          const option = document.createElement('option');
+          option.value = opt.value;
+          option.textContent = opt.label;
+          select.appendChild(option);
+        });
+        container.innerHTML = '';
+        container.appendChild(select);
+        select.addEventListener('change', function() {
+          loadLogs(this.value);
+        });
+        return select;
+      }
+
+      const container = document.getElementById('console-filter-dropdown');
+      container.id = 'console-filter-dropdown'; // ensure id
+
+      dropdownInstance = HyperCity.Dropdown({
+        id: 'console-filter-dropdown',
+        placeholder: 'Filter logs...',
+        items: filterOptions,
+        labelKey: 'label',
+        valueKey: 'value',
+        initialValue: '', // default
+        searchable: false, // no search needed in dropdown
+        onSelect: function(value) {
+          loadLogs(value);
+        }
+      });
+    }
+
+    // ------------------------------------------------------------
+    // Main loadLogs function – supports search & pagination
+    // ------------------------------------------------------------
+    async function loadLogs(type, page = 1) {
+      if (type === undefined) {
+        if (dropdownInstance && typeof dropdownInstance.getValue === 'function') {
+          type = dropdownInstance.getValue() || '';
+        } else {
+          const sel = document.getElementById('console-filter-select');
+          if (sel) type = sel.value;
+        }
+      }
+
+      const container = document.getElementById('logs-container');
+      container.innerHTML = '<div style="color:var(--accent-cyan);">[INFO] Fetching logs...</div>';
+
+      try {
+        // Get search term from input
+        const searchInput = document.getElementById('log-search');
+        const q = searchInput ? searchInput.value.trim() : '';
+
+        let url = '/api/console';
+        const params = new URLSearchParams();
+        if (type) params.append('type', type);
+        if (q) params.append('q', q);
+        if (page) params.append('page', page);
+        params.append('limit', 100);
+        if (params.toString()) url += '?' + params.toString();
+
+        const fetchFn = typeof apiFetch !== 'undefined' ? apiFetch : window.fetch;
+        const res = await fetchFn(url, {
+          headers: { 'x-csrf-token': CSRF_TOKEN }
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || `HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+        const logs = data.logs || [];
+        const total = data.total || 0;
+        const currentPage = data.page || 1;
+        const limit = data.limit || 100;
+
+        if (logs.length === 0) {
+          container.innerHTML = '<div style="color:var(--text-muted);">[INFO] No logs available.</div>';
+          return;
+        }
+
+        let html = '';
+        logs.forEach(log => {
+          const level = log.level || 'info';
+          const message = log.action || log.description || JSON.stringify(log);
+          const time = log.created_at ? window.formatDateTime(log.created_at) : '';
+          let levelClass = 'log-level-' + level;
+          if (log.type === 'api') levelClass += ' log-level-api';
+          const timestamp = time ? `<span class="timestamp">[${time}]</span>` : '';
+          let prefix = '';
+          if (log.username) prefix += `[${log.username}] `;
+          if (log.title) prefix += `(${log.title}) `;
+          html += `<div class="${levelClass}">${timestamp}${prefix}${message}</div>`;
+        });
+
+        // Pagination controls
+        if (total > limit) {
+          const totalPages = Math.ceil(total / limit);
+          const pageNav = `<div style="padding:8px; text-align:center; color:var(--text-muted); font-size:0.8rem;">
+            Page ${currentPage} of ${totalPages} 
+            ${currentPage > 1 ? `<button class="btn btn-ghost btn-xs" onclick="loadLogs('${type}', ${currentPage - 1})">◀</button>` : ''}
+            ${currentPage < totalPages ? `<button class="btn btn-ghost btn-xs" onclick="loadLogs('${type}', ${currentPage + 1})">▶</button>` : ''}
+          </div>`;
+          html += pageNav;
+        }
+
+        container.innerHTML = html;
+
+        // Re-apply client-side search and level filters
+        applyClientFilters();
+
+      } catch (error) {
+        console.error('Failed to load logs:', error);
+        container.innerHTML = `<div style="color:var(--danger);">[ERROR] Failed to load logs: ${error.message}</div>`;
+      }
+    }
+
+    // ------------------------------------------------------------
+    // Client-side filtering (search + level)
+    // ------------------------------------------------------------
+    function applyClientFilters() {
+      const query = document.getElementById('log-search').value.toLowerCase();
+      const level = document.getElementById('log-level').value;
+      const items = document.querySelectorAll('#logs-container div');
+      items.forEach(item => {
+        // skip pagination controls
+        if (item.querySelector('button')) return;
+        const text = item.textContent.toLowerCase();
+        let show = true;
+        if (query && !text.includes(query)) show = false;
+        if (level) {
+          const hasLevel = item.className.includes('log-level-' + level);
+          if (!hasLevel) show = false;
+        }
+        item.style.display = show ? '' : 'none';
+      });
+    }
+
+    // Bind search and level change events
+    document.getElementById('log-search').addEventListener('input', applyClientFilters);
+    document.getElementById('log-level').addEventListener('change', applyClientFilters);
+
+    // ------------------------------------------------------------
+    // Clear / Download
+    // ------------------------------------------------------------
+    function clearLogs() {
+      if (confirm('Clear all logs?')) {
+        document.getElementById('logs-container').innerHTML = '<div style="color:var(--accent-cyan);">[INFO] Logs cleared (local view only).</div>';
+        if (window.showToast) window.showToast('success', 'Logs cleared');
+      }
+    }
+
+    function downloadLogs() {
+      const container = document.getElementById('logs-container');
+      const items = container.querySelectorAll('div:not(:has(button))');
+      const text = Array.from(items).map(el => el.textContent).join('\n');
+      const blob = new Blob([text], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `console-logs-${Date.now()}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // ------------------------------------------------------------
+    // Initialise on DOM ready
+    // ------------------------------------------------------------
+    document.addEventListener('DOMContentLoaded', function() {
+      initFilterDropdown();
+      // Load default logs (empty type)
+      loadLogs('');
+    });
+  </script>
+</body>
+</html>

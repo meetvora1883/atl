@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('../partials/head', { title: 'Send DM Center' }) %>
+  <link rel="stylesheet" href="/css/warboard_dm.css">
+</head>
+<body>
+  <%- include('../partials/loading-screen') %>
+  <div class="app-shell">
+    <%- include('../partials/sidebar', { active: 'warboard' }) %>
+    <div class="main-wrap">
+      <%- include('../partials/topbar') %>
+      <main class="page-content">
+        <div class="container dmc-root">
+
+          <!-- ============================================================
+               PAGE HEADER
+               ============================================================ -->
+          <div class="dmc-header">
+            <div class="dmc-header-left">
+              <h1 class="dmc-title">
+                Send DM Center
+                <span class="live-indicator" id="dmcLiveIndicator">
+                  <span class="dot" id="dmcLiveDot"></span>
+                  <span id="dmcLiveStatus">Live</span>
+                </span>
+              </h1>
+              <p class="dmc-subtitle">Manage Discord Direct Messages with advanced targeting, templates, rich embeds and real-time delivery.</p>
+            </div>
+            <div class="dmc-header-actions">
+              <button class="btn btn-ghost" id="dmcRefreshBtn"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+              <button class="btn btn-ghost" id="dmcPreviewBtn"><i class="bi bi-eye"></i> Preview</button>
+              <button class="btn btn-ghost" id="dmcExportBtn"><i class="bi bi-download"></i> Export</button>
+              <button class="btn btn-ghost" id="dmcHistoryBtn"><i class="bi bi-clock-history"></i> History</button>
+              <button class="btn btn-ghost" id="dmcSettingsBtn"><i class="bi bi-gear"></i> Settings</button>
+              <button class="btn btn-ghost" onclick="window.location.href='/warboard'"><i class="bi bi-arrow-left"></i> Back</button>
+            </div>
+          </div>
+
+          <!-- ============================================================
+               TOP DASHBOARD — STAT CARDS
+               ============================================================ -->
+          <div class="dmc-stats-grid" id="dmcStatsGrid"></div>
+
+          <!-- ============================================================
+               TABS: Compose / Scheduled / History / Sent DMs (Recall) / Settings
+               ============================================================ -->
+          <div class="dmc-tabbar">
+            <button class="dmc-tab active" data-panel="composePanel"><i class="bi bi-envelope-paper"></i> Compose</button>
+            <button class="dmc-tab" data-panel="scheduledPanel"><i class="bi bi-calendar2-check"></i> Scheduled <span class="dmc-count-pill" id="dmcScheduledCount">0</span></button>
+            <button class="dmc-tab" data-panel="historyPanel"><i class="bi bi-clock-history"></i> Broadcast History</button>
+            <button class="dmc-tab" data-panel="recallPanel"><i class="bi bi-trash3"></i> Sent DMs &amp; Recall</button>
+            <button class="dmc-tab" data-panel="settingsPanel"><i class="bi bi-gear"></i> Settings</button>
+          </div>
+
+          <!-- ============================================================
+               COMPOSE PANEL — THREE COLUMN LAYOUT
+               ============================================================ -->
+          <div class="dmc-panel active" id="composePanel">
+            <div class="dmc-columns">
+
+              <!-- ============== LEFT: RECIPIENT MANAGER ============== -->
+              <section class="dmc-col dmc-col-left glass">
+                <div class="dmc-col-header">
+                  <h3><i class="bi bi-people-fill"></i> Recipient Manager</h3>
+                  <span class="dmc-count-pill"><span id="dmcSelectedCount">0</span> / <span id="dmcRecipientCount">0</span></span>
+                </div>
+
+                <div class="dmc-search-wrap">
+                  <i class="bi bi-search"></i>
+                  <input type="text" id="dmcSearchInput" placeholder="Search username, Discord ID, building, might, role...">
+                </div>
+
+                <div class="dmc-filters">
+                  <select id="dmcFilterBuilding"><option value="">All Buildings</option></select>
+                  <select id="dmcFilterStatus">
+                    <option value="">Any Status</option>
+                    <option value="online">Online</option>
+                    <option value="offline">Offline</option>
+                  </select>
+                  <select id="dmcFilterDiscord">
+                    <option value="">Discord: Any</option>
+                    <option value="has">Has Discord</option>
+                    <option value="none">No Discord</option>
+                  </select>
+                  <select id="dmcFilterGarrison">
+                    <option value="">Garrison: Any</option>
+                    <option value="garrisoned">Garrisoned</option>
+                    <option value="ungarrisoned">Ungarrisoned</option>
+                  </select>
+                  <input type="number" id="dmcFilterMightMin" placeholder="Min Might">
+                  <input type="number" id="dmcFilterMightMax" placeholder="Max Might">
+                  <select id="dmcSortBy">
+                    <option value="username_asc">Name A–Z</option>
+                    <option value="username_desc">Name Z–A</option>
+                    <option value="might_desc">Might High→Low</option>
+                    <option value="might_asc">Might Low→High</option>
+                    <option value="last_active_desc">Last Active</option>
+                  </select>
+                </div>
+
+                <!-- Saved Selection Presets -->
+                <div class="dmc-presets-row" id="dmcPresetsRow" style="display:none;"></div>
+
+                <div class="dmc-select-toolbar">
+                  <button class="dmc-mini-btn" data-action="select-all">All</button>
+                  <button class="dmc-mini-btn" data-action="select-none">None</button>
+                  <button class="dmc-mini-btn" data-action="select-invert">Invert</button>
+                  <button class="dmc-mini-btn" data-action="select-visible">Visible</button>
+                  <button class="dmc-mini-btn" data-action="select-discord">Has Discord</button>
+                  <button class="dmc-mini-btn" data-action="select-online">Online</button>
+                  <label class="dmc-mini-toggle"><input type="checkbox" id="dmcShowSelectedOnly"> Selected only</label>
+                </div>
+
+                <!-- Selected Recipients Quick Strip -->
+                <div class="dmc-selected-strip" id="dmcSelectedStrip" style="display:none;"></div>
+
+                <div class="dmc-table-wrap" id="dmcTableWrap">
+                  <table class="dmc-table" id="dmcPlayerTable">
+                    <thead>
+                      <tr>
+                        <th class="dmc-th-check"><input type="checkbox" id="dmcSelectAllHeader"></th>
+                        <th></th>
+                        <th>Player</th>
+                        <th>Discord</th>
+                        <th>Building</th>
+                        <th>Might</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody id="dmcPlayerTbody"></tbody>
+                  </table>
+                  <div class="dmc-skeleton-list" id="dmcTableSkeleton">
+                    <div class="dmc-skeleton-row"></div>
+                    <div class="dmc-skeleton-row"></div>
+                    <div class="dmc-skeleton-row"></div>
+                    <div class="dmc-skeleton-row"></div>
+                    <div class="dmc-skeleton-row"></div>
+                  </div>
+                  <div class="dmc-empty-state" id="dmcTableEmpty" style="display:none;">
+                    <i class="bi bi-people"></i>
+                    <h4>No players found</h4>
+                    <p>Try adjusting your search or filters.</p>
+                  </div>
+                </div>
+
+                <div class="dmc-bulk-actions">
+                  <button class="dmc-mini-btn" id="dmcCopyUsernames"><i class="bi bi-clipboard"></i> Copy Names</button>
+                  <button class="dmc-mini-btn" id="dmcCopyIds"><i class="bi bi-clipboard-data"></i> Copy IDs</button>
+                  <button class="dmc-mini-btn" id="dmcExportCsv">CSV</button>
+                  <button class="dmc-mini-btn" id="dmcExportJson">JSON</button>
+                  <button class="dmc-mini-btn" id="dmcSaveSelection"><i class="bi bi-bookmark-plus"></i> Save Group</button>
+                  <button class="dmc-mini-btn danger" id="dmcClearSelection"><i class="bi bi-x-circle"></i> Clear</button>
+                </div>
+              </section>
+
+              <!-- ============== CENTER: MESSAGE BUILDER ============== -->
+              <section class="dmc-col dmc-col-center glass">
+                <div class="dmc-col-header">
+                  <h3><i class="bi bi-pencil-square"></i> Message Builder</h3>
+                  <span class="dmc-char-counter" id="dmcCharCounter">0 / 4000</span>
+                </div>
+
+                <!-- Template Manager Bar -->
+                <div class="dmc-template-bar">
+                  <select id="dmcTemplateSelect">
+                    <option value="">-- Load Saved Template --</option>
+                  </select>
+                  <button class="dmc-mini-btn" id="dmcSaveTemplateBtn" title="Save current message as template"><i class="bi bi-save"></i> Save</button>
+                  <button class="dmc-mini-btn danger" id="dmcDeleteTemplateBtn" title="Delete selected template"><i class="bi bi-trash"></i></button>
+                </div>
+
+                <div class="dmc-editor-toolbar">
+                  <button class="dmc-mini-btn" data-md="**" title="Bold"><i class="bi bi-type-bold"></i></button>
+                  <button class="dmc-mini-btn" data-md="*" title="Italic"><i class="bi bi-type-italic"></i></button>
+                  <button class="dmc-mini-btn" data-md="__" title="Underline"><i class="bi bi-type-underline"></i></button>
+                  <button class="dmc-mini-btn" data-md="~~" title="Strikethrough"><i class="bi bi-type-strikethrough"></i></button>
+                  <button class="dmc-mini-btn" data-md="`" title="Code"><i class="bi bi-code"></i></button>
+                  <span class="dmc-toolbar-sep"></span>
+                  <button class="dmc-mini-btn" id="dmcEmojiBtn" title="Insert emoji"><i class="bi bi-emoji-smile"></i></button>
+                  <div class="dmc-emoji-picker" id="dmcEmojiPicker"></div>
+                  <span class="dmc-toolbar-sep"></span>
+                  <button class="dmc-mini-btn" id="dmcUndoBtn" title="Undo (Ctrl+Z)"><i class="bi bi-arrow-counterclockwise"></i></button>
+                  <button class="dmc-mini-btn" id="dmcRedoBtn" title="Redo"><i class="bi bi-arrow-clockwise"></i></button>
+                  <span class="dmc-toolbar-sep"></span>
+                  <button class="dmc-mini-btn" id="dmcRestoreDraftBtn" title="Restore last draft"><i class="bi bi-clock-history"></i> Restore</button>
+                  <button class="dmc-mini-btn" id="dmcClearDraftBtn" title="Clear"><i class="bi bi-trash3"></i></button>
+                  <span class="dmc-autosave-status" id="dmcAutosaveStatus"></span>
+                </div>
+
+                <textarea id="dmcMessageInput" class="dmc-message-input" maxlength="4000"
+                  placeholder="Write your message... Use {username}, {might}, {building}, {mention} and more below."></textarea>
+
+                <!-- Rich Discord Embed Toggle -->
+                <div class="dmc-embed-box">
+                  <label class="dmc-option-check">
+                    <input type="checkbox" id="dmcEmbedEnabled">
+                    <span><strong>Send as Rich Discord Embed</strong> (styled card with title, color &amp; footer)</span>
+                  </label>
+                  <div id="dmcEmbedConfig" style="display:none; flex-direction:column; gap:8px;">
+                    <div class="dmc-embed-fields">
+                      <input type="text" id="dmcEmbedTitle" placeholder="Embed Title (e.g. Warboard Alert)">
+                      <input type="color" id="dmcEmbedColor" value="#5865f2" title="Embed Accent Color">
+                    </div>
+                    <input type="text" class="dmc-embed-footer-input" id="dmcEmbedFooter" placeholder="Footer text (optional, supports {officer}, {guild})">
+                  </div>
+                </div>
+
+                <div class="dmc-variables">
+                  <span class="dmc-var-label">Variables:</span>
+                  <button class="dmc-var-chip" data-var="{username}">{username}</button>
+                  <button class="dmc-var-chip" data-var="{display_name}">{display_name}</button>
+                  <button class="dmc-var-chip" data-var="{discord_id}">{discord_id}</button>
+                  <button class="dmc-var-chip" data-var="{mention}">{mention}</button>
+                  <button class="dmc-var-chip" data-var="{building}">{building}</button>
+                  <button class="dmc-var-chip" data-var="{might}">{might}</button>
+                  <button class="dmc-var-chip" data-var="{rank}">{rank}</button>
+                  <button class="dmc-var-chip" data-var="{officer}">{officer}</button>
+                  <button class="dmc-var-chip" data-var="{server}">{server}</button>
+                  <button class="dmc-var-chip" data-var="{guild}">{guild}</button>
+                  <button class="dmc-var-chip" data-var="{date}">{date}</button>
+                  <button class="dmc-var-chip" data-var="{time}">{time}</button>
+                </div>
+
+                <div class="dmc-attachments">
+                  <div class="dmc-attach-dropzone" id="dmcDropzone">
+                    <i class="bi bi-cloud-arrow-up"></i>
+                    <span>Drag &amp; drop images, GIFs, videos or documents — or click to browse</span>
+                    <input type="file" id="dmcFileInput" multiple hidden accept="image/*,video/*,.gif,.pdf,.doc,.docx,.txt">
+                  </div>
+                  <div class="dmc-attach-list" id="dmcAttachList"></div>
+                  <div class="dmc-attach-counter" id="dmcAttachCounter"></div>
+                </div>
+
+                <div class="dmc-col-header" style="margin-top:8px;">
+                  <h3><i class="bi bi-discord"></i> Live Preview</h3>
+                  <div class="dmc-preview-toggle">
+                    <button class="dmc-mini-btn active" data-preview="desktop">Desktop</button>
+                    <button class="dmc-mini-btn" data-preview="mobile">Mobile</button>
+                  </div>
+                </div>
+                <div class="dmc-discord-preview" id="dmcDiscordPreview">
+                  <div class="dmc-dp-message">
+                    <img class="dmc-dp-avatar" src="/images/avatars/default.png" alt="">
+                    <div class="dmc-dp-body">
+                      <div class="dmc-dp-name">HyperCity Bot <span class="dmc-dp-bot-tag">BOT</span> <span class="dmc-dp-time" id="dmcPreviewTime"></span></div>
+                      <div class="dmc-dp-text" id="dmcPreviewText">Your message preview will appear here…</div>
+                      <div class="dmc-dp-embed" id="dmcPreviewEmbed" style="display:none;">
+                        <div class="dmc-dp-embed-title" id="dmcPreviewEmbedTitle"></div>
+                        <div class="dmc-dp-text" id="dmcPreviewEmbedDesc"></div>
+                        <div class="dmc-dp-embed-footer" id="dmcPreviewEmbedFooter"></div>
+                      </div>
+                      <div class="dmc-dp-attachments" id="dmcPreviewAttachments"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- SEND OPTIONS -->
+                <div class="dmc-col-header" style="margin-top:8px;">
+                  <h3><i class="bi bi-send"></i> Send Options</h3>
+                </div>
+                <div class="dmc-send-options">
+                  <label class="dmc-option"><span>Delay between messages (ms)</span><input type="number" id="dmcOptDelay" value="1500" min="0"></label>
+                  <label class="dmc-option"><span>Batch size</span><input type="number" id="dmcOptBatch" value="5" min="1" max="25"></label>
+                  <label class="dmc-option"><span>Retry count</span><input type="number" id="dmcOptRetry" value="1" min="0" max="5"></label>
+                  <label class="dmc-option-check"><input type="checkbox" id="dmcOptRandomDelay"> Random delay</label>
+                  <label class="dmc-option-check"><input type="checkbox" id="dmcOptRandomOrder"> Random order</label>
+                  <label class="dmc-option-check"><input type="checkbox" id="dmcOptSkipClosed" checked> Skip closed DMs</label>
+                  <label class="dmc-option-check"><input type="checkbox" id="dmcOptSkipInvalid" checked> Skip invalid users</label>
+                  <label class="dmc-option-check"><input type="checkbox" id="dmcOptTyping"> Typing indicator</label>
+                  <label class="dmc-option-check"><input type="checkbox" id="dmcOptDryRun"> Dry run (simulate)</label>
+                  <label class="dmc-option-check"><input type="radio" name="dmcErrMode" id="dmcOptContinueOnError" checked> Continue on error</label>
+                  <label class="dmc-option-check"><input type="radio" name="dmcErrMode" id="dmcOptStopOnError"> Stop on error</label>
+                </div>
+
+                <div class="dmc-summary-strip" id="dmcSummaryStrip">
+                  <span>Recipients: <strong id="dmcSumRecipients">0</strong></span>
+                  <span>Est. Time: <strong id="dmcSumEta">0s</strong></span>
+                  <span>Format: <strong id="dmcSumFormat">Plain Text</strong></span>
+                </div>
+
+                <div class="dmc-send-actions">
+                  <button class="btn btn-ghost" id="dmcTestSendBtn"><i class="bi bi-send-check"></i> Test Send</button>
+                  <button class="btn btn-ghost" id="dmcScheduleBtn"><i class="bi bi-calendar-event"></i> Schedule Later</button>
+                  <button class="btn btn-primary" id="dmcSendNowBtn"><i class="bi bi-send-fill"></i> Send Now</button>
+                </div>
+                <div class="dmc-schedule-row" id="dmcScheduleRow" style="display:none;">
+                  <input type="datetime-local" id="dmcScheduleAt">
+                  <button class="btn btn-primary btn-sm" id="dmcConfirmScheduleBtn">Confirm Schedule</button>
+                </div>
+              </section>
+
+              <!-- ============== RIGHT: QUEUE + STATUS + LOGS ============== -->
+              <section class="dmc-col dmc-col-right">
+                <div class="glass dmc-subcard">
+                  <div class="dmc-col-header">
+                    <h3><i class="bi bi-hdd-network"></i> System Status</h3>
+                  </div>
+                  <div class="dmc-status-list" id="dmcStatusList">
+                    <div class="dmc-status-row"><span>Discord API</span><span class="dmc-status-badge" id="statDiscordApi">—</span></div>
+                    <div class="dmc-status-row"><span>Bot</span><span class="dmc-status-badge" id="statBot">—</span></div>
+                    <div class="dmc-status-row"><span>Database</span><span class="dmc-status-badge" id="statDb">—</span></div>
+                    <div class="dmc-status-row"><span>Socket</span><span class="dmc-status-badge" id="statSocket">—</span></div>
+                    <div class="dmc-status-row"><span>Worker / Queue</span><span class="dmc-status-badge" id="statWorker">—</span></div>
+                    <div class="dmc-status-row"><span>Server Time</span><span class="dmc-status-value" id="statServerTime">—</span></div>
+                    <div class="dmc-status-row"><span>Guild</span><span class="dmc-status-value" id="statGuild">—</span></div>
+                    <div class="dmc-status-row"><span>Memory</span><span class="dmc-status-value" id="statMemory">—</span></div>
+                  </div>
+                </div>
+
+                <div class="glass dmc-subcard">
+                  <div class="dmc-col-header">
+                    <h3><i class="bi bi-lightning-charge"></i> Live Delivery</h3>
+                  </div>
+                  <div class="dmc-progress-wrap">
+                    <div class="dmc-progress-bar"><div class="dmc-progress-fill" id="dmcProgressFill"></div></div>
+                    <div class="dmc-progress-meta">
+                      <span id="dmcProgressPct">0%</span>
+                      <span id="dmcProgressEta">ETA: —</span>
+                    </div>
+                  </div>
+                  <div class="dmc-delivery-grid">
+                    <div><span class="lbl">Current</span><span class="val" id="dlvCurrent">—</span></div>
+                    <div><span class="lbl">Building</span><span class="val" id="dlvBuilding">—</span></div>
+                    <div><span class="lbl">Speed</span><span class="val" id="dlvSpeed">—</span></div>
+                    <div><span class="lbl">Remaining</span><span class="val" id="dlvRemaining">0</span></div>
+                    <div><span class="lbl">Success</span><span class="val ok" id="dlvSuccess">0</span></div>
+                    <div><span class="lbl">Failed</span><span class="val bad" id="dlvFailed">0</span></div>
+                    <div><span class="lbl">Skipped</span><span class="val warn" id="dlvSkipped">0</span></div>
+                    <div><span class="lbl">Total</span><span class="val" id="dlvTotal">0</span></div>
+                  </div>
+                  <div class="dmc-delivery-actions">
+                    <button class="dmc-mini-btn" id="dmcPauseBtn"><i class="bi bi-pause-fill"></i> Pause</button>
+                    <button class="dmc-mini-btn" id="dmcResumeBtn"><i class="bi bi-play-fill"></i> Resume</button>
+                    <button class="dmc-mini-btn danger" id="dmcCancelBtn"><i class="bi bi-x-octagon"></i> Cancel</button>
+                  </div>
+                </div>
+
+                <div class="glass dmc-subcard">
+                  <div class="dmc-col-header">
+                    <h3><i class="bi bi-list-task"></i> Live Queue</h3>
+                    <span class="dmc-count-pill" id="dmcQueueCount">0</span>
+                  </div>
+                  <div class="dmc-queue-list" id="dmcQueueList">
+                    <div class="dmc-empty-state small"><i class="bi bi-inbox"></i><p>No queue yet</p></div>
+                  </div>
+                </div>
+
+                <div class="glass dmc-subcard dmc-logs-card">
+                  <div class="dmc-col-header">
+                    <h3><i class="bi bi-terminal"></i> Live Logs</h3>
+                    <div class="dmc-log-actions">
+                      <button class="dmc-mini-btn" id="dmcDownloadLogsBtn" title="Download"><i class="bi bi-download"></i></button>
+                      <button class="dmc-mini-btn" id="dmcClearLogsBtn" title="Clear"><i class="bi bi-trash3"></i></button>
+                    </div>
+                  </div>
+                  <input type="text" class="dmc-log-search" id="dmcLogSearch" placeholder="Search logs...">
+                  <div class="dmc-log-console" id="dmcLogConsole">
+                    <div class="dmc-empty-state small"><i class="bi bi-terminal"></i><p>No logs yet</p></div>
+                  </div>
+                </div>
+              </section>
+
+            </div>
+          </div>
+
+          <!-- ============================================================
+               SCHEDULED PANEL
+               ============================================================ -->
+          <div class="dmc-panel" id="scheduledPanel">
+            <div class="glass dmc-subcard">
+              <div class="dmc-col-header" style="margin-bottom:12px;">
+                <h3><i class="bi bi-calendar2-check"></i> Scheduled Broadcasts</h3>
+                <button class="dmc-mini-btn" id="dmcRefreshScheduledBtn"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+              </div>
+              <div class="dmc-table-wrap">
+                <table class="dmc-table">
+                  <thead>
+                    <tr><th>Scheduled For</th><th>Recipients</th><th>Preview</th><th>Action</th></tr>
+                  </thead>
+                  <tbody id="dmcScheduledTbody"></tbody>
+                </table>
+                <div class="dmc-empty-state" id="dmcScheduledEmpty" style="display:none;">
+                  <i class="bi bi-calendar-x"></i><h4>No scheduled DMs</h4><p>Use "Schedule Later" in Compose to queue a future broadcast.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============================================================
+               HISTORY PANEL
+               ============================================================ -->
+          <div class="dmc-panel" id="historyPanel">
+            <div class="glass dmc-subcard">
+              <div class="dmc-col-header" style="margin-bottom:12px;">
+                <h3><i class="bi bi-clock-history"></i> Broadcast History</h3>
+                <div class="dmc-history-actions">
+                  <button class="dmc-mini-btn" id="dmcHistoryExportCsv">Export CSV</button>
+                  <button class="dmc-mini-btn" id="dmcHistoryExportJson">Export JSON</button>
+                </div>
+              </div>
+              <div class="dmc-history-filters">
+                <input type="text" id="dmcHistorySearch" placeholder="Search player, building...">
+                <input type="date" id="dmcHistoryDate">
+                <select id="dmcHistoryStatus">
+                  <option value="">Any Status</option>
+                  <option value="success">Success</option>
+                  <option value="failed">Failed</option>
+                </select>
+              </div>
+              <div class="dmc-table-wrap">
+                <table class="dmc-table" id="dmcHistoryTable">
+                  <thead>
+                    <tr><th>Date</th><th>Recipients</th><th>Success</th><th>Failed</th><th>Building/Mode</th><th>Details</th></tr>
+                  </thead>
+                  <tbody id="dmcHistoryTbody"></tbody>
+                </table>
+                <div class="dmc-empty-state" id="dmcHistoryEmpty" style="display:none;">
+                  <i class="bi bi-inbox"></i><h4>No history yet</h4><p>Sent campaigns will show up here.</p>
+                </div>
+              </div>
+              <div class="dmc-pagination" id="dmcHistoryPagination"></div>
+            </div>
+          </div>
+
+          <!-- ============================================================
+               SENT DMS & RECALL PANEL
+               ============================================================ -->
+          <div class="dmc-panel" id="recallPanel">
+            <div class="glass dmc-subcard">
+              <div class="dmc-col-header" style="margin-bottom:12px;">
+                <h3><i class="bi bi-trash3"></i> Sent DMs &amp; Recall</h3>
+                <div class="dmc-history-actions">
+                  <button class="dmc-mini-btn" id="dmcRefreshSentBtn"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+                  <button class="dmc-mini-btn danger" id="dmcRecallAllBtn"><i class="bi bi-trash3-fill"></i> Recall All Active</button>
+                </div>
+              </div>
+              <div class="dmc-table-wrap">
+                <table class="dmc-table">
+                  <thead>
+                    <tr><th>Sent At</th><th>Recipient</th><th>Message</th><th>Status</th><th>Action</th></tr>
+                  </thead>
+                  <tbody id="dmcSentTbody"></tbody>
+                </table>
+                <div class="dmc-empty-state" id="dmcSentEmpty" style="display:none;">
+                  <i class="bi bi-envelope-open"></i><h4>No sent DMs recorded</h4><p>Messages sent via the dashboard appear here for recall.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============================================================
+               SETTINGS PANEL
+               ============================================================ -->
+          <div class="dmc-panel" id="settingsPanel">
+            <div class="glass dmc-subcard" style="max-width:640px;">
+              <div class="dmc-col-header" style="margin-bottom:12px;"><h3><i class="bi bi-gear"></i> DM Center Settings</h3></div>
+              <div class="dmc-settings-list">
+                <label class="dmc-option-check"><input type="checkbox" id="dmcSettingSounds"> Play sound on send complete</label>
+                <label class="dmc-option-check"><input type="checkbox" id="dmcSettingDesktopNotif"> Desktop notifications for completed jobs</label>
+                <label class="dmc-option"><span>Default batch size</span><input type="number" id="dmcSettingDefaultBatch" value="5"></label>
+                <label class="dmc-option"><span>Default delay (ms)</span><input type="number" id="dmcSettingDefaultDelay" value="1500"></label>
+              </div>
+              <button class="btn btn-primary" id="dmcSaveSettingsBtn">Save Settings</button>
+            </div>
+          </div>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <%- include('../partials/scripts') %>
+  <script>
+    window.__ENV__ = window.__ENV__ || {};
+    window.__ENV__.MAX_DM_ATTACHMENT_SIZE = <%- process.env.MAX_HERO_IMAGE_SIZE || 8 * 1024 * 1024 %>;
+    window.currentUser = <%- JSON.stringify(user || {}) %>;
+    window.csrfToken = window.__CSRF_TOKEN__ || '';
+  </script>
+  <script src="/js/utils/imageCompressor.js"></script>
+  <script src="/js/warboard_dm.js"></script>
+</body>
+</html>

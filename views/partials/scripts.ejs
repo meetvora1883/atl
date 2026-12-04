@@ -1,0 +1,318 @@
+<!-- CSRF token – fallback if head didn't set it -->
+<script>
+  if (typeof window.__CSRF_TOKEN__ === 'undefined') {
+    window.__CSRF_TOKEN__ = "<%= csrfToken %>";
+  }
+
+  // Always set login status
+  window.__USER_LOGGED_IN__ = <%= !!user %>;
+</script>
+
+<!-- ===== Authentication Manager ===== -->
+<script src="/js/authManager.js"></script>
+
+
+<!-- Socket.IO client -->
+<script src="/socket.io/socket.io.js"></script>
+
+<!-- API client -->
+<script src="/js/api-client.js"></script>
+
+<!-- App shell -->
+<script src="/js/app-shell.js"></script>
+
+<!-- Ripple effect -->
+<script src="/js/ripple.js"></script>
+
+<!-- Global Searchable Dropdown -->
+<script src="/js/dropdown.js"></script>
+
+<!-- PWA support (replaces old SW registration) -->
+<script src="/js/pwa.js"></script>
+
+<!-- ===== Global date/time formatter with custom date format ===== -->
+<script>
+  (function() {
+    // ----- Caches -----
+    const formatterCache = new Map();
+    const rtfCache = new Map();
+    const formattedElements = new Set();
+
+    // ----- Live settings reader -----
+    function getSettings() {
+      return window.currentUserSettings || {};
+    }
+
+    // ----- Helper: get cached Intl.DateTimeFormat for date parts -----
+    function getDatePartsFormatter(timeZone) {
+      const key = 'dateparts|' + (timeZone || 'UTC');
+      if (!formatterCache.has(key)) {
+        formatterCache.set(key, new Intl.DateTimeFormat(undefined, {
+          timeZone: timeZone || 'UTC',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }));
+      }
+      return formatterCache.get(key);
+    }
+
+    // ----- Helper: get cached Intl.DateTimeFormat for time -----
+    function getTimeFormatter(timeZone, hour12) {
+      const key = 'time|' + (timeZone || 'UTC') + '|' + (hour12 ? '12' : '24');
+      if (!formatterCache.has(key)) {
+        formatterCache.set(key, new Intl.DateTimeFormat(undefined, {
+          timeZone: timeZone || 'UTC',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: !!hour12,
+          timeZoneName: 'short'
+        }));
+      }
+      return formatterCache.get(key);
+    }
+
+    // ----- Build date string from format -----
+    function buildDateString(date, format, timeZone) {
+      const formatter = getDatePartsFormatter(timeZone);
+      const parts = formatter.formatToParts(date);
+      const map = {};
+      parts.forEach(p => { map[p.type] = p.value; });
+
+      // Replace format tokens (e.g., DD, MM, YYYY)
+      return format
+        .replace('DD', map.day)
+        .replace('MM', map.month)
+        .replace('YYYY', map.year);
+    }
+
+    // ----- Formatting functions -----
+    function formatDateTime(dateStr, options = {}) {
+      if (!dateStr) return 'N/A';
+      const iso = toISO(dateStr);
+      if (!iso) return 'Invalid date';
+      const d = new Date(iso);
+      if (isNaN(d)) return 'Invalid date';
+
+      try {
+        const settings = getSettings();
+        const tz = options.timeZone || settings.timezone || 'UTC';
+        const hour12 = options.hour12 !== undefined ? options.hour12 : (settings.timeFormat === '12');
+        const dateFormat = options.dateFormat || settings.dateFormat || 'MM/DD/YYYY';
+
+        // Build date part
+        const dateStrFormatted = buildDateString(d, dateFormat, tz);
+
+        // Build time part
+        const timeFormatter = getTimeFormatter(tz, hour12);
+        const timeStr = timeFormatter.format(d);
+
+        return dateStrFormatted + ', ' + timeStr;
+      } catch (e) {
+        console.warn('[Date helper] formatDateTime error:', e);
+        return d.toLocaleString();
+      }
+    }
+
+    function formatDate(dateStr, options = {}) {
+      if (!dateStr) return 'N/A';
+      const iso = toISO(dateStr);
+      if (!iso) return 'Invalid date';
+      const d = new Date(iso);
+      if (isNaN(d)) return 'Invalid date';
+
+      try {
+        const settings = getSettings();
+        const tz = options.timeZone || settings.timezone || 'UTC';
+        const dateFormat = options.dateFormat || settings.dateFormat || 'MM/DD/YYYY';
+        return buildDateString(d, dateFormat, tz);
+      } catch (e) {
+        return d.toLocaleDateString();
+      }
+    }
+
+    function formatTime(dateStr, options = {}) {
+      if (!dateStr) return 'N/A';
+      const iso = toISO(dateStr);
+      if (!iso) return 'Invalid time';
+      const d = new Date(iso);
+      if (isNaN(d)) return 'Invalid time';
+
+      try {
+        const settings = getSettings();
+        const tz = options.timeZone || settings.timezone || 'UTC';
+        const hour12 = options.hour12 !== undefined ? options.hour12 : (settings.timeFormat === '12');
+        const timeFormatter = getTimeFormatter(tz, hour12);
+        return timeFormatter.format(d);
+      } catch (e) {
+        return d.toLocaleTimeString();
+      }
+    }
+
+    // ----- Relative time (unchanged) -----
+    function formatRelativeTime(dateStr, options = {}) {
+      if (!dateStr) return 'N/A';
+      const iso = toISO(dateStr);
+      if (!iso) return 'Invalid date';
+      const d = new Date(iso);
+      if (isNaN(d)) return 'Invalid date';
+      const now = new Date();
+      const diffMs = d - now;
+      const numeric = options.numeric || 'auto';
+      const rtf = getRelativeFormatter(getSettings().language || 'en', numeric);
+      try {
+        const diffSec = Math.round(diffMs / 1000);
+        if (Math.abs(diffSec) < 60) return rtf.format(diffSec, 'second');
+        const diffMin = Math.round(diffMs / 60000);
+        if (Math.abs(diffMin) < 60) return rtf.format(diffMin, 'minute');
+        const diffHour = Math.round(diffMs / 3600000);
+        if (Math.abs(diffHour) < 24) return rtf.format(diffHour, 'hour');
+        const diffDay = Math.round(diffMs / 86400000);
+        if (Math.abs(diffDay) < 7) return rtf.format(diffDay, 'day');
+        const diffWeek = Math.round(diffMs / 604800000);
+        if (Math.abs(diffWeek) < 4) return rtf.format(diffWeek, 'week');
+        const diffMonth = Math.round(diffMs / 2592000000);
+        if (Math.abs(diffMonth) < 12) return rtf.format(diffMonth, 'month');
+        const diffYear = Math.round(diffMs / 31536000000);
+        return rtf.format(diffYear, 'year');
+      } catch (e) {
+        return dateStr;
+      }
+    }
+
+    // ----- Helper: get cached Intl.RelativeTimeFormat -----
+    function getRelativeFormatter(locale, numeric = 'auto') {
+      let lang = 'en';
+      try {
+        lang = new Intl.Locale(locale || 'en').language;
+      } catch {
+        lang = 'en';
+      }
+      const cacheKey = `${lang}|${numeric}`;
+      if (!rtfCache.has(cacheKey)) {
+        rtfCache.set(cacheKey, new Intl.RelativeTimeFormat(lang, { numeric }));
+      }
+      return rtfCache.get(cacheKey);
+    }
+
+    // ----- Normalize to ISO (SQLite fallback) -----
+    function toISO(dateStr) {
+      if (!dateStr) return null;
+      if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/.test(dateStr)) {
+        return dateStr.replace(' ', 'T') + 'Z';
+      }
+      return dateStr;
+    }
+
+    // ----- Format a single element -----
+    function formatElement(el, skipWeakSet = false) {
+      if (!skipWeakSet && formattedElements.has(el)) return;
+      if (!skipWeakSet) formattedElements.add(el);
+
+      const val = el.getAttribute('data-date') || el.textContent.trim();
+      if (!val) return;
+
+      let formatted;
+      try {
+        if (el.classList.contains('format-datetime')) {
+          formatted = formatDateTime(val);
+        } else if (el.classList.contains('format-date')) {
+          formatted = formatDate(val);
+        } else if (el.classList.contains('format-time')) {
+          formatted = formatTime(val);
+        } else if (el.classList.contains('format-relative')) {
+          formatted = formatRelativeTime(val);
+        }
+      } catch (e) {
+        console.warn('[Date helper] Format error:', e);
+        formatted = val;
+      }
+      if (formatted) el.textContent = formatted;
+    }
+
+    // ----- Apply to all matching elements -----
+    function applyDateFormats() {
+      const selectors = '.format-date, .format-time, .format-datetime, .format-relative';
+      document.querySelectorAll(selectors).forEach(el => {
+        const isRelative = el.classList.contains('format-relative');
+        formatElement(el, isRelative);
+      });
+    }
+
+    // ----- Refresh only relative times (for auto-update) -----
+    function refreshRelativeTimes() {
+      document.querySelectorAll('.format-relative').forEach(el => {
+        formatElement(el, true);
+      });
+    }
+
+    // ----- Optimized MutationObserver -----
+    function observeNewNodes(container) {
+      const observer = new MutationObserver((mutations) => {
+        const selectors = '.format-date, .format-time, .format-datetime, .format-relative';
+        mutations.forEach(mutation => {
+          mutation.addedNodes.forEach(node => {
+            if (!(node instanceof HTMLElement)) return;
+            if (node.matches && node.matches(selectors)) {
+              const isRelative = node.classList.contains('format-relative');
+              formatElement(node, isRelative);
+            }
+            if (node.querySelectorAll) {
+              node.querySelectorAll(selectors).forEach(el => {
+                const isRelative = el.classList.contains('format-relative');
+                formatElement(el, isRelative);
+              });
+            }
+          });
+        });
+      });
+
+      observer.observe(container, {
+        childList: true,
+        subtree: true,
+      });
+      return observer;
+    }
+
+    // ----- Clear all caches (after settings change) -----
+    function clearFormatterCaches() {
+      formatterCache.clear();
+      rtfCache.clear();
+      formattedElements.clear();
+    }
+
+    // ----- Expose globally -----
+    window.formatDateTime = formatDateTime;
+    window.formatDate = formatDate;
+    window.formatTime = formatTime;
+    window.formatRelativeTime = formatRelativeTime;
+    window.__refreshDates = applyDateFormats;
+    window.clearFormatterCaches = clearFormatterCaches;
+
+    // ----- Init -----
+    function init() {
+      applyDateFormats();
+      const container = document.getElementById('app') || document.body;
+      observeNewNodes(container);
+      setInterval(refreshRelativeTimes, 60000);
+      console.log('[Date helper] Initialized with timezone:', getSettings().timezone);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  })();
+</script>
+
+
+
+<script>
+  window.__ENV__ = window.__ENV__ || {};
+  window.__ENV__.MAX_HERO_IMAGE_SIZE = <%- process.env.MAX_HERO_IMAGE_SIZE || 5 * 1024 * 1024 %>;
+</script>
+
+<!-- Reusable confirmation modal -->
+<%- include('confirmation-modal') %>

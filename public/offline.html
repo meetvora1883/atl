@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title id="pageTitle">Offline – Arise To Light</title>
+  <style>
+    /* ----- Reset & Base ----- */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    /* ----- Dark / Light theme variables ----- */
+    :root {
+      --bg: #07050f;
+      --bg-card: rgba(255, 255, 255, 0.06);
+      --border-card: rgba(255, 255, 255, 0.12);
+      --text-primary: #f2efff;
+      --text-secondary: #b3adcc;
+      --text-muted: #5e5a7a;
+      --shadow: 0 15px 50px rgba(0, 0, 0, 0.45);
+      --glow-color: rgba(111, 124, 255, 0.4);
+      --loader-color: #6f7cff;
+      --loader-color-online: #57e39a;
+      --loader-color-server-offline: #ffb454;
+      --loader-color-no-internet: #ff6b6b;
+      --quality-excellent: #57e39a;
+      --quality-good: #4fd1ff;
+      --quality-slow: #ffb454;
+      --quality-very-slow: #ff6b6b;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f0edf8;
+        --bg-card: rgba(255, 255, 255, 0.7);
+        --border-card: rgba(0, 0, 0, 0.1);
+        --text-primary: #1a162e;
+        --text-secondary: #4a4568;
+        --text-muted: #8a86a0;
+        --shadow: 0 15px 50px rgba(0, 0, 0, 0.12);
+        --glow-color: rgba(88, 101, 242, 0.3);
+      }
+      body::before,
+      body::after {
+        opacity: 0.1 !important;
+      }
+      .card::before {
+        opacity: 0.3 !important;
+      }
+      .icon {
+        box-shadow: 0 0 20px rgba(88, 101, 242, 0.2), 0 0 60px rgba(88, 101, 242, 0.1) !important;
+      }
+    }
+
+    /* ----- Reduce motion ----- */
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        animation: none !important;
+        transition: none !important;
+      }
+      body::before,
+      body::after {
+        animation: none !important;
+      }
+      .particle {
+        display: none !important;
+      }
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Inter', -apple-system, system-ui, sans-serif;
+      padding: 20px;
+      background: linear-gradient(-45deg, var(--bg), #13102b, #1d1640, var(--bg));
+      background-size: 400% 400%;
+      animation: bgMove 15s ease infinite;
+      color: var(--text-primary);
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    @keyframes bgMove {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* ----- Animated glowing orbs ----- */
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      width: 320px;
+      height: 320px;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.18;
+      animation: orb 14s ease-in-out infinite alternate;
+      z-index: 0;
+      pointer-events: none;
+    }
+    body::before {
+      background: #6f7cff;
+      top: -80px;
+      left: -80px;
+    }
+    body::after {
+      background: #8b5cf6;
+      bottom: -80px;
+      right: -80px;
+      animation-delay: 4s;
+    }
+    @keyframes orb {
+      to {
+        transform: translate(80px, 60px) scale(1.2);
+      }
+    }
+
+    /* ----- Floating particles (DOM) ----- */
+    .particles {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .particle {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      animation: floatParticle linear infinite;
+    }
+    @keyframes floatParticle {
+      0% { transform: translateY(100vh) scale(0); opacity: 0; }
+      10% { opacity: 1; }
+      90% { opacity: 1; }
+      100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+    }
+
+    /* ----- Card (glassmorphism) ----- */
+    .card {
+      position: relative;
+      max-width: 460px;
+      width: 100%;
+      padding: 40px 32px 32px;
+      background: var(--bg-card);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-card);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      animation: fadeUp 0.8s ease forwards, float 4s ease-in-out infinite 0.8s;
+      overflow: hidden;
+      z-index: 1;
+      transition: transform 0.3s ease;
+    }
+    .card.success {
+      animation: successPop 0.5s ease, fadeUp 0.8s ease forwards;
+    }
+    @keyframes successPop {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+      100% { transform: scale(1); }
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      border-radius: 22px;
+      background: linear-gradient(90deg, #5d6cff, #8b5cf6, #5d6cff);
+      background-size: 300%;
+      z-index: -1;
+      filter: blur(14px);
+      opacity: 0.6;
+      animation: borderGlow 5s linear infinite;
+    }
+    @keyframes borderGlow {
+      to { background-position: 300%; }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(25px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50%      { transform: translateY(-10px) rotate(0.6deg); }
+    }
+
+    /* ----- Logo / Icon ----- */
+    .icon {
+      width: 80px;
+      height: 80px;
+      margin: 0 auto 18px;
+      display: block;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 6px;
+      animation: pulse 2s infinite;
+      box-shadow:
+        0 0 20px var(--glow-color),
+        0 0 60px rgba(111, 124, 255, 0.25);
+    }
+    .icon img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      display: block;
+    }
+    @keyframes pulse {
+      0%   { transform: scale(1); opacity: 1; }
+      50%  { transform: scale(1.08); opacity: 0.8; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* ----- Signal Wave Loader (premium) ----- */
+    .signal-loader {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 6px;
+      height: 48px;
+      margin: 14px auto 16px;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .signal-loader div {
+      width: 8px;
+      border-radius: 4px;
+      background: var(--loader-color);
+      animation: bars 0.8s infinite alternate;
+      transition: background 0.3s ease;
+    }
+    .signal-loader div:nth-child(1) { height: 12px; }
+    .signal-loader div:nth-child(2) { height: 20px; animation-delay: 0.15s; }
+    .signal-loader div:nth-child(3) { height: 30px; animation-delay: 0.30s; }
+    .signal-loader div:nth-child(4) { height: 40px; animation-delay: 0.45s; }
+
+    .signal-loader.state-online div { background: var(--loader-color-online); }
+    .signal-loader.state-server-offline div { background: var(--loader-color-server-offline); }
+    .signal-loader.state-no-internet div { background: var(--loader-color-no-internet); }
+
+    .signal-loader.success {
+      opacity: 0;
+      transform: scale(0.8);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    @keyframes bars {
+      from { opacity: 0.3; transform: scaleY(0.5); }
+      to   { opacity: 1; transform: scaleY(1.2); }
+    }
+
+    /* ----- Success checkmark ----- */
+    .checkmark {
+      display: none;
+      font-size: 3.2rem;
+      color: var(--loader-color-online);
+      margin: 6px auto 8px;
+      animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .checkmark.show {
+      display: block;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0) rotate(-10deg); opacity: 0; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    /* ----- Typography ----- */
+    h1 {
+      font-size: 1.9rem;
+      font-weight: 700;
+      margin: 0 0 8px;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      transition: color 0.3s ease;
+    }
+    h1 .dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: pulseDot 1.4s ease-in-out infinite;
+      transition: background-color 0.3s ease;
+    }
+    h1.state-online .dot { background: var(--loader-color-online); }
+    h1.state-server-offline .dot { background: var(--loader-color-server-offline); }
+    h1.state-no-internet .dot { background: var(--loader-color-no-internet); }
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.4); opacity: 0.5; }
+    }
+
+    p {
+      color: var(--text-secondary);
+      line-height: 1.6;
+      font-size: 1rem;
+      margin-bottom: 8px;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    p strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    #status {
+      font-size: 0.95rem;
+      min-height: 1.8em;
+      margin-bottom: 6px;
+      transition: color 0.3s ease, opacity 0.3s ease, transform 0.3s ease;
+    }
+    #status.online { color: var(--loader-color-online); }
+    #status.server-offline { color: var(--loader-color-server-offline); }
+    #status.no-internet { color: var(--loader-color-no-internet); }
+
+    /* ----- Server info (hidden when offline) ----- */
+    .server-info {
+      display: none; /* hidden by default */
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin: 8px 0 6px;
+    }
+    .server-info.visible {
+      display: flex;
+    }
+    .server-info span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .server-info .label {
+      color: var(--text-secondary);
+    }
+    .server-info .value {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    /* ----- Connection quality badge ----- */
+    .quality-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 2px 10px 2px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-card);
+      margin-left: 4px;
+    }
+    .quality-badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .quality-badge.excellent .dot { background: var(--quality-excellent); }
+    .quality-badge.good .dot { background: var(--quality-good); }
+    .quality-badge.slow .dot { background: var(--quality-slow); }
+    .quality-badge.very-slow .dot { background: var(--quality-very-slow); }
+
+    /* ----- Last checked ----- */
+    .last-checked {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin: 4px 0 12px;
+      opacity: 0.7;
+      min-height: 1.2em;
+    }
+    .last-checked .time {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 500;
+    }
+
+    /* ----- Countdown (always visible) ----- */
+    #countdown {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      min-height: 1.6em;
+      margin-bottom: 8px;
+      transition: opacity 0.3s;
+    }
+    .dots::after {
+      content: "";
+      display: inline-block;
+      width: 1.2em;
+      text-align: left;
+      animation: dotsAnim 1.5s infinite;
+    }
+    @keyframes dotsAnim {
+      0%   { content: ""; }
+      25%  { content: "."; }
+      50%  { content: ".."; }
+      75%  { content: "..."; }
+      100% { content: ""; }
+    }
+
+    /* ----- Progress bar with glow & moving light ----- */
+    .progress-wrapper {
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 4px;
+      margin: 8px 0 18px;
+      overflow: hidden;
+      position: relative;
+    }
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #6f7cff, #8b5cf6);
+      border-radius: 4px;
+      transition: background 0.3s ease;
+      position: relative;
+      box-shadow: 0 0 12px rgba(111, 124, 255, 0.4);
+    }
+    /* Glow + moving light effect */
+    .progress-bar::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 40px;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.5);
+      filter: blur(8px);
+      border-radius: 4px;
+      animation: progressGlow 1.2s ease-in-out infinite;
+    }
+    @keyframes progressGlow {
+      0% { opacity: 0.3; transform: translateX(-20px); }
+      50% { opacity: 1; transform: translateX(0px); }
+      100% { opacity: 0.3; transform: translateX(20px); }
+    }
+
+    .progress-bar.running {
+      animation: progressFill var(--duration, 5s) linear forwards;
+    }
+    .progress-bar.online {
+      background: linear-gradient(90deg, var(--loader-color-online), #4fd1ff);
+      box-shadow: 0 0 12px rgba(87, 227, 154, 0.4);
+    }
+    .progress-bar.online::after {
+      background: rgba(255, 255, 255, 0.6);
+    }
+    .progress-bar.server-offline {
+      background: linear-gradient(90deg, var(--loader-color-server-offline), #ff8a5c);
+      box-shadow: 0 0 12px rgba(255, 180, 84, 0.4);
+    }
+    .progress-bar.server-offline::after {
+      background: rgba(255, 255, 255, 0.4);
+    }
+    .progress-bar.no-internet {
+      background: linear-gradient(90deg, var(--loader-color-no-internet), #ff4d4d);
+      box-shadow: 0 0 12px rgba(255, 107, 107, 0.4);
+    }
+    .progress-bar.no-internet::after {
+      background: rgba(255, 255, 255, 0.3);
+    }
+    @keyframes progressFill {
+      from { width: 0%; }
+      to   { width: 100%; }
+    }
+
+    /* ----- Buttons ----- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 28px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      border: none;
+      cursor: pointer;
+      background: linear-gradient(135deg, #5865f2, #8b5cf6);
+      color: #fff;
+      box-shadow: 0 8px 24px -8px rgba(88, 101, 242, 0.5);
+      transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s, background 0.3s;
+      margin-top: 4px;
+      min-width: 140px;
+    }
+    .btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 32px -8px rgba(88, 101, 242, 0.7);
+    }
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .btn.success-btn {
+      background: linear-gradient(135deg, var(--loader-color-online), #4fd1ff);
+      box-shadow: 0 8px 24px -8px rgba(87, 227, 154, 0.5);
+    }
+    .btn.success-btn:hover:not(:disabled) {
+      box-shadow: 0 12px 32px -8px rgba(87, 227, 154, 0.7);
+    }
+    .btn .mini-spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-top: 2px solid #fff;
+      border-radius: 50%;
+      animation: spin 0.85s linear infinite;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .btn .btn-text {
+      transition: opacity 0.2s;
+    }
+
+    /* ----- Version footer ----- */
+    .version {
+      margin-top: 28px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      letter-spacing: 0.03em;
+    }
+
+    /* ----- Responsive ----- */
+    @media (max-width: 480px) {
+      .card { padding: 28px 16px 24px; }
+      h1 { font-size: 1.5rem; }
+      .icon { width: 64px; height: 64px; }
+      .btn { min-width: 120px; padding: 10px 20px; font-size: 0.9rem; }
+      .signal-loader { height: 36px; gap: 4px; }
+      .signal-loader div { width: 6px; }
+      .signal-loader div:nth-child(1) { height: 8px; }
+      .signal-loader div:nth-child(2) { height: 14px; }
+      .signal-loader div:nth-child(3) { height: 22px; }
+      .signal-loader div:nth-child(4) { height: 30px; }
+      .server-info { gap: 8px; font-size: 0.7rem; }
+      .server-info span { display: flex; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Particles -->
+  <div class="particles" id="particles"></div>
+
+  <div class="card" id="card">
+    <!-- Logo -->
+    <div class="icon">
+      <img src="/icons/icon-192x192.png" alt="Arise To Light" />
+    </div>
+
+    <!-- Signal Wave Loader -->
+    <div class="signal-loader" id="loader">
+      <div></div>
+      <div></div>
+      <div></div>
+      <div></div>
+    </div>
+
+    <!-- Success checkmark -->
+    <div class="checkmark" id="checkmark">✓</div>
+
+    <!-- Title -->
+    <h1 id="title">
+      <span id="titleText">Arise To Light is Offline</span>
+      <span class="dot" id="titleDot"></span>
+    </h1>
+
+    <!-- Status -->
+    <p id="status">Checking connection…</p>
+
+    <!-- Server info (hidden when offline) -->
+    <div class="server-info" id="serverInfo">
+      <span>
+        <span class="label">Version</span>
+        <span class="value" id="versionValue">—</span>
+      </span>
+      <span>
+        <span class="label">Uptime</span>
+        <span class="value" id="uptimeValue">—</span>
+      </span>
+      <span>
+        <span class="label">Players</span>
+        <span class="value" id="playersValue">—</span>
+      </span>
+      <span>
+        <span class="label">Ping</span>
+        <span class="value" id="latencyValue">
+          —
+          <span class="quality-badge" id="qualityBadge" style="display:none;">
+            <span class="dot"></span>
+            <span class="quality-label"></span>
+          </span>
+        </span>
+      </span>
+    </div>
+
+    <!-- Last checked -->
+    <div class="last-checked" id="lastChecked">
+      Last checked <span class="time" id="lastCheckedTime">—</span>
+    </div>
+
+    <!-- Countdown (always visible) -->
+    <div id="countdown"></div>
+
+    <!-- Progress bar -->
+    <div class="progress-wrapper">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <!-- Retry Button -->
+    <button class="btn" id="retryBtn">
+      <span class="btn-text">↻ Reconnect</span>
+    </button>
+
+    <div class="version">Arise To Light v1.0</div>
+  </div>
+
+  <script>
+    (function() {
+      'use strict';
+
+      // DOM refs
+      const card = document.getElementById('card');
+      const loader = document.getElementById('loader');
+      const checkmark = document.getElementById('checkmark');
+      const titleText = document.getElementById('titleText');
+      const titleDot = document.getElementById('titleDot');
+      const title = document.getElementById('title');
+      const statusEl = document.getElementById('status');
+      const countdownEl = document.getElementById('countdown');
+      const progressBar = document.getElementById('progressBar');
+      const retryBtn = document.getElementById('retryBtn');
+      const btnText = retryBtn.querySelector('.btn-text');
+      const pageTitle = document.getElementById('pageTitle');
+      const serverInfo = document.getElementById('serverInfo');
+      const versionValue = document.getElementById('versionValue');
+      const uptimeValue = document.getElementById('uptimeValue');
+      const playersValue = document.getElementById('playersValue');
+      const latencyValue = document.getElementById('latencyValue');
+      const qualityBadge = document.getElementById('qualityBadge');
+      const lastCheckedTime = document.getElementById('lastCheckedTime');
+
+      // State
+      let currentState = 'checking'; // 'online', 'server-offline', 'no-internet'
+      let isRetrying = false;
+      let isSuccess = false;
+      let retryDelay = 5000; // initial (ms)
+      const MAX_DELAY = 30000;
+      let timeoutId = null;      // setTimeout for the next check
+      let countdownInterval = null;
+      let fetchAbortTimeout = null;
+      let lastCheckedDate = null;
+
+      // ----- Helper: format uptime (seconds → human readable) -----
+      function formatUptime(seconds) {
+        const d = Math.floor(seconds / 86400);
+        const h = Math.floor((seconds % 86400) / 3600);
+        const m = Math.floor((seconds % 3600) / 60);
+        if (d > 0) return d + 'd ' + h + 'h';
+        if (h > 0) return h + 'h ' + m + 'm';
+        return m + 'm';
+      }
+
+      // ----- Helper: format time -----
+      function formatTime(date) {
+        return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
+
+      // ----- Helper: get quality label & class -----
+      function getQuality(latency) {
+        if (latency < 100) return { label: 'Excellent', cls: 'excellent' };
+        if (latency < 300) return { label: 'Good', cls: 'good' };
+        if (latency < 1000) return { label: 'Slow', cls: 'slow' };
+        return { label: 'Very Slow', cls: 'very-slow' };
+      }
+
+      // ----- Update UI state (no DOM recreation) -----
+      function setState(state, titleStr, statusStr, showDot = true, serverData = null) {
+        // Remove previous state classes
+        loader.className = 'signal-loader';
+        title.className = '';
+        statusEl.className = '';
+        progressBar.className = 'progress-bar';
+        retryBtn.className = 'btn';
+
+        // Add state classes
+        if (state === 'online') {
+          loader.classList.add('state-online');
+          title.classList.add('state-online');
+          statusEl.classList.add('online');
+          progressBar.classList.add('online');
+        } else if (state === 'server-offline') {
+          loader.classList.add('state-server-offline');
+          title.classList.add('state-server-offline');
+          statusEl.classList.add('server-offline');
+          progressBar.classList.add('server-offline');
+        } else if (state === 'no-internet') {
+          loader.classList.add('state-no-internet');
+          title.classList.add('state-no-internet');
+          statusEl.classList.add('no-internet');
+          progressBar.classList.add('no-internet');
+        } // else checking – default (blue)
+
+        // Update title text and dot
+        titleText.textContent = titleStr || 'Arise To Light is Offline';
+        titleDot.style.display = showDot ? 'inline-block' : 'none';
+
+        // Update status
+        statusEl.textContent = statusStr || '';
+
+        // --- Server info ---
+        if (state === 'online' && serverData) {
+          serverInfo.classList.add('visible');
+          if (serverData.version) versionValue.textContent = serverData.version;
+          if (serverData.uptime !== undefined) uptimeValue.textContent = formatUptime(serverData.uptime);
+          if (serverData.players !== undefined) playersValue.textContent = serverData.players;
+          if (serverData.latency !== undefined) {
+            const latency = serverData.latency;
+            latencyValue.textContent = latency + ' ms';
+            // Show quality badge
+            const quality = getQuality(latency);
+            qualityBadge.style.display = 'inline-flex';
+            qualityBadge.className = 'quality-badge ' + quality.cls;
+            qualityBadge.querySelector('.quality-label').textContent = quality.label;
+          } else {
+            latencyValue.textContent = '—';
+            qualityBadge.style.display = 'none';
+          }
+        } else {
+          serverInfo.classList.remove('visible');
+          // Reset values but keep them for when we come back
+          qualityBadge.style.display = 'none';
+        }
+
+        // --- Last checked ---
+        if (state !== 'checking' && state !== 'no-internet') {
+          lastCheckedDate = new Date();
+          lastCheckedTime.textContent = formatTime(lastCheckedDate);
+        } else if (state === 'no-internet') {
+          // Keep the last checked time but don't update
+        }
+
+        currentState = state;
+
+        // --- Button text based on state ---
+        if (state === 'online' && isSuccess) {
+          btnText.textContent = '🚀 Open Dashboard';
+          retryBtn.className = 'btn success-btn';
+          retryBtn.disabled = false;
+        } else if (state === 'no-internet') {
+          btnText.textContent = '↻ Check Again';
+          retryBtn.className = 'btn';
+          retryBtn.disabled = false;
+        } else if (state === 'server-offline') {
+          btnText.textContent = '↻ Retry Server';
+          retryBtn.className = 'btn';
+          retryBtn.disabled = false;
+        } else {
+          btnText.textContent = '↻ Reconnect';
+          retryBtn.className = 'btn';
+        }
+
+        // Update page title
+        let pageTitleStr = 'Offline – Arise To Light';
+        if (state === 'online') pageTitleStr = 'Connected – Arise To Light';
+        else if (state === 'server-offline') pageTitleStr = 'Server Offline – Arise To Light';
+        else if (state === 'no-internet') pageTitleStr = 'No Internet – Arise To Light';
+        pageTitle.textContent = pageTitleStr;
+      }
+
+      // ----- Progress bar (width-based) -----
+      function startProgressAnimation(seconds) {
+        progressBar.classList.remove('running');
+        // Force reflow to restart animation
+        void progressBar.offsetWidth;
+        progressBar.style.setProperty('--duration', seconds + 's');
+        progressBar.classList.add('running');
+      }
+
+      function resetProgress() {
+        progressBar.classList.remove('running');
+        progressBar.style.width = '0%';
+      }
+
+      // ----- Countdown (always visible, updates every second) -----
+      function startCountdown(seconds) {
+        if (countdownInterval) {
+          clearInterval(countdownInterval);
+          countdownInterval = null;
+        }
+        let remaining = seconds;
+        countdownEl.textContent = `Retrying in ${remaining}s`;
+        countdownEl.className = 'dots';
+        resetProgress();
+        startProgressAnimation(seconds);
+
+        countdownInterval = setInterval(() => {
+          remaining -= 1;
+          if (remaining <= 0) {
+            clearInterval(countdownInterval);
+            countdownInterval = null;
+            countdownEl.textContent = 'Retrying…';
+            countdownEl.className = 'dots';
+          } else {
+            countdownEl.textContent = `Retrying in ${remaining}s`;
+          }
+        }, 1000);
+      }
+
+      // Clear countdown (but keep the element visible with a message)
+      function clearCountdown(message) {
+        if (countdownInterval) {
+          clearInterval(countdownInterval);
+          countdownInterval = null;
+        }
+        countdownEl.textContent = message || '';
+        countdownEl.className = '';
+        resetProgress();
+      }
+
+      // ----- Perform server check with AbortSignal and timeout -----
+      async function checkServer() {
+        // If no internet, don't even try
+        if (!navigator.onLine) {
+          setState('no-internet', 'No Internet Connection', 'Waiting for internet connection…', true);
+          return 'no-internet';
+        }
+
+        const controller = new AbortController();
+        fetchAbortTimeout = setTimeout(() => {
+          controller.abort();
+        }, 3000);
+
+        const startTime = performance.now();
+
+        try {
+          const response = await fetch('/health?t=' + Date.now(), {
+            cache: 'no-store',
+            headers: { 'Cache-Control': 'no-cache' },
+            signal: controller.signal
+          });
+          clearTimeout(fetchAbortTimeout);
+          const latency = Math.round(performance.now() - startTime);
+
+          if (response.ok) {
+            const data = await response.json().catch(() => ({}));
+            const version = data.version || '1.0.0';
+            const uptime = data.uptime || 0;
+            const players = data.playersOnline || data.players || 0;
+
+            // Online
+            setState('online', `Arise To Light v${version}`, 'Connection restored!', true, {
+              version,
+              uptime,
+              players,
+              latency
+            });
+            return 'online';
+          } else {
+            setState('server-offline', 'Server Offline', 'The server is currently unavailable.', true);
+            return 'server-offline';
+          }
+        } catch (error) {
+          clearTimeout(fetchAbortTimeout);
+          setState('server-offline', 'Server Unreachable', 'Cannot reach the server.', true);
+          return 'server-offline';
+        }
+      }
+
+      // ----- Handle success (smooth animation sequence) -----
+      function handleSuccess() {
+        if (isSuccess) return;
+        isSuccess = true;
+
+        // Step 1: Signal bars fade out
+        loader.classList.add('success');
+
+        // Step 2: After bars fade, show checkmark and card pop
+        setTimeout(() => {
+          checkmark.classList.add('show');
+          card.classList.add('success');
+
+          // Step 3: Update title & status
+          titleText.textContent = 'Connected';
+          title.className = 'state-online';
+          statusEl.textContent = 'Ready to go!';
+          statusEl.className = 'online';
+
+          // Step 4: Update button
+          btnText.textContent = '🚀 Open Dashboard';
+          retryBtn.className = 'btn success-btn';
+          retryBtn.disabled = false;
+          retryBtn.onclick = function() {
+            window.location.href = '/';
+          };
+
+          // Clear any scheduled checks / countdowns
+          if (timeoutId) {
+            clearTimeout(timeoutId);
+            timeoutId = null;
+          }
+          clearCountdown('');
+
+          // Update page title
+          pageTitle.textContent = 'Connected – Arise To Light';
+
+          // Update last checked
+          lastCheckedDate = new Date();
+          lastCheckedTime.textContent = formatTime(lastCheckedDate);
+
+        }, 400); // match loader transition
+      }
+
+      // ----- Exponential backoff: schedule next check -----
+      function scheduleNextCheck(delay) {
+        if (isSuccess) return;
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+          timeoutId = null;
+        }
+        // Don't schedule if we're online (handled separately)
+        if (currentState === 'online') return;
+
+        timeoutId = setTimeout(() => {
+          performCheck();
+        }, delay);
+      }
+
+      // ----- Main check loop -----
+      async function performCheck() {
+        if (isRetrying || isSuccess) return;
+        isRetrying = true;
+
+        // Disable button, show spinner
+        retryBtn.disabled = true;
+        // Don't change btnText here — setState will handle it after check
+
+        // Clear any existing countdown
+        clearCountdown('');
+
+        const state = await checkServer();
+
+        // If online → handle success
+        if (state === 'online') {
+          handleSuccess();
+          isRetrying = false;
+          return;
+        }
+
+        // Offline states: re-enable button (setState already did this)
+        // But we need to ensure the button is enabled
+        retryBtn.disabled = false;
+
+        // Update last checked time for offline states too
+        if (state === 'server-offline' || state === 'no-internet') {
+          // Only update if we actually made a request (not no-internet)
+          if (state === 'server-offline') {
+            lastCheckedDate = new Date();
+            lastCheckedTime.textContent = formatTime(lastCheckedDate);
+          }
+        }
+
+        // Reset backoff on manual retry is handled in the click listener
+        // Increase delay for next attempt
+        retryDelay = Math.min(retryDelay * 2, MAX_DELAY);
+        const seconds = Math.round(retryDelay / 1000);
+        startCountdown(seconds);
+
+        isRetrying = false;
+
+        // Schedule the next check using the new delay
+        scheduleNextCheck(retryDelay);
+      }
+
+      // ----- Manual retry (resets backoff) -----
+      retryBtn.addEventListener('click', function() {
+        if (this.disabled || isRetrying || isSuccess) return;
+
+        // If we're online and this is the "Open Dashboard" button, redirect
+        if (currentState === 'online' && isSuccess) {
+          window.location.href = '/';
+          return;
+        }
+
+        // Reset backoff to 5s on manual retry
+        retryDelay = 5000;
+
+        // Cancel any scheduled checks
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+          timeoutId = null;
+        }
+        clearCountdown('');
+
+        performCheck();
+      });
+
+      // ----- Listen to online/offline events -----
+      window.addEventListener('online', function() {
+        if (currentState === 'no-internet' && !isSuccess) {
+          // Cancel any pending checks and reset backoff
+          if (timeoutId) {
+            clearTimeout(timeoutId);
+            timeoutId = null;
+          }
+          clearCountdown('');
+          retryDelay = 5000;
+          performCheck();
+        }
+      });
+
+      window.addEventListener('offline', function() {
+        if (!isSuccess) {
+          setState('no-internet', 'No Internet Connection', 'Waiting for internet connection…', true);
+          if (timeoutId) {
+            clearTimeout(timeoutId);
+            timeoutId = null;
+          }
+          clearCountdown('');
+        }
+      });
+
+      // ----- Create particles (DOM) -----
+      function createParticles() {
+        const container = document.getElementById('particles');
+        const count = 20;
+        for (let i = 0; i < count; i++) {
+          const particle = document.createElement('div');
+          particle.className = 'particle';
+          const size = 2 + Math.random() * 4;
+          particle.style.width = size + 'px';
+          particle.style.height = size + 'px';
+          particle.style.left = Math.random() * 100 + '%';
+          particle.style.animationDuration = (12 + Math.random() * 20) + 's';
+          particle.style.animationDelay = (Math.random() * 20) + 's';
+          particle.style.opacity = 0.2 + Math.random() * 0.5;
+          container.appendChild(particle);
+        }
+      }
+      createParticles();
+
+      // ----- Start -----
+      retryDelay = 5000;
+      performCheck();
+
+    })();
+  </script>
+</body>
+</html>

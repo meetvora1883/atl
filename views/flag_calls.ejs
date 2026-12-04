@@ -1,0 +1,1898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('partials/head', { title: 'Flag Call System' }) %>
+  <link rel="stylesheet" href="/css/flag-calls.css">
+  <!-- Pickr Monolith (local) -->
+  <link rel="stylesheet" href="/css/monolith.min.css">
+  <!-- SortableJS -->
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+  <!-- Emoji Button (reliable, no remote database) -->
+  <script src="https://cdn.jsdelivr.net/npm/@joeattardi/emoji-button@4.6.4/dist/index.min.js"></script>
+  <style>
+    /* ----- Reset / Base ----- */
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    
+    html,
+body,
+* {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -khtml-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+
+
+
+    .no-select {
+      user-select: none !important;
+      -webkit-user-select: none !important;
+      -moz-user-select: none !important;
+      -ms-user-select: none !important;
+      -webkit-touch-callout: none !important;
+    }
+    .btn {
+      min-height: 44px;
+      max-height: 52px;
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 18px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+    }
+    .btn .spinner {
+      display: none;
+      flex: 0 0 16px;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    .btn.loading .spinner {
+      display: inline-block;
+    }
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+    .btn-primary {
+      background: #5865f2;
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: #4752c4;
+    }
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-success {
+      background: #22c55e;
+      color: #fff;
+    }
+    .btn-success:hover {
+      background: #16a34a;
+    }
+    .btn-danger {
+      background: #ef4444;
+      color: #fff;
+    }
+    .btn-danger:hover {
+      background: #dc2626;
+    }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-primary);
+      border: 1px solid var(--glass-border);
+    }
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .btn-sm {
+      height: 32px;
+      min-height: 32px;
+      font-size: 0.75rem;
+      padding: 0 12px;
+    }
+    .btn-results {
+      background: #6c5ce7;
+      color: #fff;
+    }
+    .btn-results:hover {
+      background: #5a4bd1;
+    }
+
+    /* ----- Stats ----- */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      padding: 14px 12px;
+      text-align: center;
+      backdrop-filter: blur(16px);
+    }
+    .stat-card .number {
+      font-size: 2rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+    .stat-card .label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* ----- Toolbar ----- */
+    .flag-calls-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      backdrop-filter: blur(16px);
+      margin-bottom: 20px;
+    }
+    .flag-calls-toolbar .search-wrap {
+      flex: 1;
+      min-width: 180px;
+      display: flex;
+      align-items: center;
+      background: var(--bg-1);
+      border-radius: 10px;
+      padding: 0 12px;
+      border: 1px solid var(--glass-border);
+    }
+    .flag-calls-toolbar .search-wrap input {
+      flex: 1;
+      padding: 8px 0;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      outline: none;
+      font-size: 0.9rem;
+    }
+    .flag-calls-toolbar .search-wrap i {
+      color: var(--text-muted);
+    }
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .filter-bar .desktop-filters {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .filter-bar .mobile-filters-btn {
+      display: none;
+    }
+    .filter-bar .dropdown-container {
+      min-width: 130px;
+    }
+    #syncStatusBadge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    #syncStatusBadge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    #syncStatusBadge .dot.online {
+      background: #22c55e;
+    }
+    #syncStatusBadge .dot.offline {
+      background: #ef4444;
+    }
+    #syncStatusBadge .dot.pending {
+      background: #f59e0b;
+    }
+
+    /* ----- Bottom sheet (mobile filters) ----- */
+    .bottom-sheet-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 9998;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      display: none;
+    }
+    .bottom-sheet-overlay.open {
+      opacity: 1;
+    }
+    .bottom-sheet {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--bg-2);
+      border-top: 1px solid var(--glass-border);
+      border-radius: 16px 16px 0 0;
+      padding: 20px 24px 30px;
+      z-index: 9999;
+      transform: translateY(100%);
+      transition: transform 0.3s ease;
+      max-height: 60vh;
+      overflow-y: auto;
+    }
+    .bottom-sheet.open {
+      transform: translateY(0);
+    }
+    .bottom-sheet .handle {
+      width: 40px;
+      height: 4px;
+      background: var(--text-muted);
+      border-radius: 2px;
+      margin: 0 auto 16px;
+    }
+    .bottom-sheet .field-group {
+      margin-bottom: 12px;
+    }
+    .bottom-sheet .field-group label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: block;
+      margin-bottom: 4px;
+    }
+    .bottom-sheet .field-group select,
+    .bottom-sheet .field-group .dropdown-container {
+      width: 100%;
+    }
+
+    /* ----- Message cards ----- */
+    .message-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+      gap: 18px;
+    }
+    .message-card {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      backdrop-filter: blur(16px);
+      transition: border-color 0.2s, transform 0.15s;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .message-card:hover {
+      border-color: rgba(79, 209, 255, 0.3);
+      transform: translateY(-2px);
+    }
+    .message-card .badge {
+      font-size: 0.65rem;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .badge-active {
+      background: rgba(34, 197, 94, 0.15);
+      color: #22c55e;
+      border: 1px solid #22c55e;
+    }
+    .badge-locked {
+      background: rgba(239, 68, 68, 0.15);
+      color: #ef4444;
+      border: 1px solid #ef4444;
+    }
+    .badge-deleted {
+      background: rgba(245, 158, 11, 0.15);
+      color: #f59e0b;
+      border: 1px solid #f59e0b;
+    }
+    .badge-synced {
+      background: rgba(34, 197, 94, 0.15);
+      color: #22c55e;
+      border: 1px solid #22c55e;
+    }
+    .badge-unsynced {
+      background: rgba(239, 68, 68, 0.15);
+      color: #ef4444;
+      border: 1px solid #ef4444;
+    }
+    .badge-pending {
+      background: rgba(245, 158, 11, 0.15);
+      color: #f59e0b;
+      border: 1px solid #f59e0b;
+    }
+    .message-card .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .message-card .title {
+      font-weight: 700;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .message-card .meta {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .message-card .meta span {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .message-card .stats {
+      display: flex;
+      gap: 18px;
+      font-size: 0.85rem;
+      margin-top: 4px;
+    }
+    .message-card .stats .stat {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .message-card .actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .message-card .actions .btn {
+      height: 32px;
+      min-height: 32px;
+      font-size: 0.75rem;
+      padding: 0 12px;
+    }
+
+    /* ----- Skeleton ----- */
+    .skeleton-card {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      animation: pulse 1.5s infinite;
+    }
+    .skeleton-card .line {
+      height: 16px;
+      background: var(--glass-border);
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+    .skeleton-card .line.short {
+      width: 60%;
+    }
+    .skeleton-card .line.medium {
+      width: 80%;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* ----- Empty state ----- */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+    }
+    .empty-state .icon {
+      font-size: 3rem;
+      margin-bottom: 12px;
+    }
+
+    /* ----- Modals ----- */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      overflow-y: auto;
+      padding: 24px;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      z-index: 9999;
+    }
+    .modal-overlay.open {
+      display: flex;
+    }
+    .modal-box {
+      width: 95%;
+      max-width: min(1180px, 95vw);
+      background: var(--bg-2);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin: auto;
+      max-height: 95vh;
+      display: flex;
+      flex-direction: column;
+      transform: translateY(20px);
+      transition: transform 0.22s ease-out, opacity 0.22s ease-out;
+      opacity: 0;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    }
+    .modal-overlay.open .modal-box {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    .modal-header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--glass-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+      background: var(--bg-2);
+    }
+    .modal-header .close-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.5rem;
+      cursor: pointer;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+    }
+    .modal-header .close-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--danger);
+    }
+    .modal-body {
+      padding: 20px 24px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .modal-footer {
+      position: sticky;
+      bottom: 0;
+      background: var(--bg-2);
+      z-index: 10;
+      border-top: 1px solid var(--glass-border);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .modal-footer .left {
+      margin-right: auto;
+    }
+    .modal-footer .unsaved-indicator {
+      color: #f59e0b;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ----- Tabs ----- */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid var(--glass-border);
+      margin-bottom: 16px;
+      flex-shrink: 0;
+      overflow-x: auto;
+      white-space: nowrap;
+      flex-wrap: nowrap;
+      -webkit-overflow-scrolling: touch;
+    }
+    .tabs .tab {
+      padding: 8px 16px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      font-weight: 500;
+      font-size: 0.9rem;
+      transition: border-color 0.2s;
+      flex: 0 0 auto;
+    }
+    .tabs .tab:hover {
+      color: var(--accent-cyan);
+    }
+    .tabs .tab.active {
+      border-bottom-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+    .tab-content {
+      display: none;
+    }
+    .tab-content.active {
+      display: block;
+    }
+
+    /* ----- General tab with nested grids ----- */
+    .general-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 420px;
+      gap: 32px;
+      align-items: start;
+    }
+    .general-left,
+    .general-right {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+    }
+    .general-left *,
+    .general-right * {
+      box-sizing: border-box;
+    }
+    .general-left input,
+    .general-left textarea,
+    .general-right input,
+    .general-right textarea,
+    .general-right .hc-dropdown {
+      width: 100%;
+    }
+
+    .field-group {
+      margin-bottom: 0;
+    }
+    .field-group label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      font-weight: 500;
+    }
+    .field-group input,
+    .field-group textarea,
+    .field-group select {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      box-sizing: border-box;
+    }
+    .field-group textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+    .counter {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+    .dropdown-container {
+      width: 100%;
+    }
+    .checkbox-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+    }
+    .checkbox-group input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent-cyan);
+      flex-shrink: 0;
+    }
+    .color-picker-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .color-picker-wrap .color-swatch {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      border: 2px solid var(--glass-border);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: border-color 0.2s;
+    }
+    .color-picker-wrap .color-swatch:hover {
+      border-color: var(--accent-cyan);
+    }
+    #pickrContainer {
+      display: inline-block;
+      vertical-align: middle;
+    }
+    #pickrContainer .pickr {
+      display: inline-block;
+    }
+    .perm-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      margin-top: 4px;
+    }
+    .perm-indicator .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .perm-indicator .dot.green {
+      background: #22c55e;
+    }
+    .perm-indicator .dot.red {
+      background: #ef4444;
+    }
+    .perm-indicator .dot.yellow {
+      background: #fcc419;
+    }
+
+    /* Hide Pickr's built-in button */
+    .pickr .pcr-button {
+      display: none !important;
+    }
+
+    /* Pickr button colors */
+    .pcr-app .pcr-interaction .pcr-save {
+      background: #5865F2 !important;
+      color: #fff !important;
+    }
+    .pcr-app .pcr-interaction .pcr-save:hover {
+      background: #4752c4 !important;
+    }
+    .pcr-app .pcr-interaction .pcr-cancel {
+      background: #ef4444 !important;
+      color: #fff !important;
+    }
+    .pcr-app .pcr-interaction .pcr-cancel:hover {
+      background: #dc2626 !important;
+    }
+
+    /* Sortable ghost hidden */
+    .sortable-ghost {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      transform: none !important;
+      pointer-events: none !important;
+    }
+
+    /* Custom ghost with floating animation */
+    .custom-drag-ghost {
+      position: fixed !important;
+      pointer-events: none !important;
+      z-index: 99999 !important;
+      transition: none !important;
+      will-change: transform, left, top;
+      animation: dragFloat 0.8s ease-in-out infinite alternate;
+    }
+
+    @keyframes dragFloat {
+      from {
+        transform: scale(1.03) rotate(-0.5deg);
+      }
+      to {
+        transform: scale(1.06) rotate(0.5deg);
+      }
+    }
+
+    @media (pointer: coarse) {
+      .custom-drag-ghost {
+        transform: scale(1.02) !important;
+      }
+    }
+
+    /* Scroll lock for modals */
+    html.modal-open,
+    body.modal-open {
+      overflow: hidden !important;
+      overscroll-behavior: none;
+      touch-action: none;
+    }
+
+    /* Hide Filters button on desktop */
+    @media (min-width: 992px) {
+      #mobileFiltersBtn,
+      .mobile-filters-btn {
+        display: none !important;
+      }
+    }
+
+    /* Show Filters button on mobile/tablet */
+    @media (max-width: 991.98px) {
+      #mobileFiltersBtn,
+      .mobile-filters-btn {
+        display: inline-flex !important;
+      }
+    }
+
+    /* ----- Buttons editor ----- */
+    .button-list-editor {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+      max-height: 400px;
+      overflow-y: auto;
+      padding: 2px 0;
+    }
+
+    .button-editor-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      cursor: default;
+      transition: border-color 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+      touch-action: none;
+      will-change: transform, box-shadow;
+      overflow: hidden;
+    }
+
+    .button-editor-item .row-progress-track {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 10px 10px 0 0;
+      overflow: hidden;
+      z-index: 5;
+      pointer-events: none;
+    }
+    .button-editor-item .row-progress-track .row-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-cyan), #8b5cf6);
+      border-radius: 10px 10px 0 0;
+      opacity: 0;
+      transition: opacity 0.2s ease, width 0.05s linear;
+      will-change: width;
+    }
+    .button-editor-item .row-bg-fill {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, rgba(79, 209, 255, 0.08), rgba(139, 92, 246, 0.05));
+      width: 0%;
+      border-radius: 10px;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      will-change: width;
+    }
+    .button-editor-item .row-content {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+    }
+    .button-editor-item .drag-handle {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      -webkit-touch-callout: none;
+      padding: 4px 6px;
+      min-width: 30px;
+      min-height: 30px;
+      border-radius: 6px;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease, background 0.3s ease;
+      flex-shrink: 0;
+    }
+    .button-editor-item .drag-handle:active {
+      cursor: grabbing;
+    }
+    .button-editor-item .drag-handle .handle-icon {
+      position: relative;
+      z-index: 2;
+      color: var(--text-muted);
+      font-size: 1.2rem;
+      transition: color 0.3s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .button-editor-item .drag-handle .handle-liquid-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 0%;
+      background: linear-gradient(to top, rgba(79, 209, 255, 0.30), rgba(79, 209, 255, 0.04));
+      border-radius: 6px;
+      z-index: 1;
+      pointer-events: none;
+      will-change: height;
+      transition: height 0.05s linear;
+    }
+    .button-editor-item .drag-handle .handle-progress-bar {
+      position: absolute;
+      bottom: -2px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 2px;
+      overflow: hidden;
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .button-editor-item .drag-handle .handle-progress-bar .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-cyan), #8b5cf6);
+      border-radius: 2px;
+      will-change: width;
+      transition: width 0.05s linear;
+    }
+    .button-editor-item .drag-handle .ready-indicator {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      color: #22c55e;
+      font-size: 1.2rem;
+      z-index: 4;
+      opacity: 0;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+      pointer-events: none;
+    }
+    .button-editor-item .sparkle-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      pointer-events: none;
+      z-index: 6;
+      overflow: visible;
+    }
+    .button-editor-item .sparkle-container .sparkle {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      background: radial-gradient(circle, #fff, rgba(79, 209, 255, 0.8));
+      border-radius: 50%;
+      opacity: 0;
+      transform: scale(0);
+      animation: sparklePop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    @keyframes sparklePop {
+      0% { opacity: 0; transform: scale(0) rotate(0deg); }
+      40% { opacity: 1; transform: scale(1.4) rotate(180deg); }
+      100% { opacity: 0; transform: scale(0.2) rotate(360deg); }
+    }
+    .button-editor-item .btn-info {
+      flex: 1;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-size: 0.85rem;
+      overflow: hidden;
+      transition: color 0.3s ease, opacity 0.3s ease;
+    }
+    .button-editor-item .btn-info .badge-style {
+      font-size: 0.6rem;
+      padding: 1px 10px;
+      border-radius: 999px;
+      background: var(--glass-border);
+      color: var(--text-muted);
+      transition: background 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+      border: 1px solid transparent;
+      flex-shrink: 0;
+    }
+    .button-editor-item .btn-info .vote-count {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      transition: opacity 0.3s ease, color 0.3s ease;
+      flex-shrink: 0;
+    }
+    .button-editor-item .btn-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+      transition: opacity 0.3s ease;
+    }
+    .button-editor-item .btn-actions .btn-sm {
+      height: 28px;
+      min-height: 28px;
+      font-size: 0.7rem;
+      padding: 0 8px;
+    }
+
+    /* Long-press states */
+    .button-editor-item.long-press-active {
+      border-color: rgba(79, 209, 255, 0.4);
+      box-shadow: 0 0 30px rgba(79, 209, 255, 0.08);
+      transform: scale(1.005);
+    }
+    .button-editor-item.long-press-active .row-progress-track .row-progress-fill {
+      opacity: 1;
+    }
+    .button-editor-item.long-press-active .row-bg-fill {
+      opacity: 1;
+    }
+    .button-editor-item.long-press-active .drag-handle {
+      box-shadow: 0 0 20px rgba(79, 209, 255, 0.20);
+      background: rgba(79, 209, 255, 0.06);
+    }
+    .button-editor-item.long-press-active .drag-handle .handle-icon {
+      color: var(--accent-cyan);
+      transform: scale(1.05);
+    }
+    .button-editor-item.long-press-active .drag-handle .handle-progress-bar {
+      opacity: 1;
+    }
+    .button-editor-item.long-press-active .btn-info .badge-style {
+      border-color: rgba(79, 209, 255, 0.25);
+      color: var(--accent-cyan);
+      background: rgba(79, 209, 255, 0.08);
+    }
+    .button-editor-item.long-press-active .btn-info .vote-count {
+      opacity: 0.7;
+    }
+
+    .button-editor-item.long-press-ready {
+      border-color: rgba(34, 197, 94, 0.4);
+      box-shadow: 0 0 40px rgba(79, 209, 255, 0.15), 0 4px 20px rgba(0, 0, 0, 0.2);
+      transform: scale(1.02) translateY(-3px);
+      background: var(--glass-strong);
+    }
+    .button-editor-item.long-press-ready .row-progress-track .row-progress-fill {
+      opacity: 1;
+      width: 100% !important;
+      background: linear-gradient(90deg, #22c55e, #4ade80);
+    }
+    .button-editor-item.long-press-ready .row-bg-fill {
+      opacity: 1;
+      width: 100% !important;
+      background: linear-gradient(90deg, rgba(34, 197, 94, 0.10), rgba(79, 209, 255, 0.06));
+    }
+    .button-editor-item.long-press-ready .drag-handle {
+      box-shadow: 0 0 30px rgba(34, 197, 94, 0.25);
+      background: rgba(34, 197, 94, 0.10);
+      transform: scale(1.08);
+    }
+    .button-editor-item.long-press-ready .drag-handle .handle-icon {
+      color: #22c55e;
+      transform: scale(1.15);
+    }
+    .button-editor-item.long-press-ready .drag-handle .ready-indicator {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+    .button-editor-item.long-press-ready .drag-handle .handle-progress-bar {
+      opacity: 1;
+    }
+    .button-editor-item.long-press-ready .drag-handle .handle-progress-bar .progress-fill {
+      width: 100% !important;
+      background: linear-gradient(90deg, #22c55e, #4ade80);
+    }
+    .button-editor-item.long-press-ready .btn-info {
+      color: var(--accent-cyan);
+    }
+    .button-editor-item.long-press-ready .btn-info .badge-style {
+      border-color: rgba(34, 197, 94, 0.3);
+      color: #22c55e;
+      background: rgba(34, 197, 94, 0.12);
+    }
+    .button-editor-item.long-press-ready .btn-info .vote-count {
+      opacity: 0.7;
+      color: #22c55e;
+    }
+    .button-editor-item.long-press-ready .btn-actions {
+      opacity: 0.4;
+    }
+
+    /* Sortable overrides */
+    .sortable-chosen .button-editor-item {
+      cursor: grabbing;
+      transform: scale(1.03) rotate(0.3deg) !important;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5) !important;
+      border-color: var(--accent-cyan) !important;
+      z-index: 9999;
+      background: var(--glass-strong);
+    }
+    .sortable-ghost {
+      opacity: 0.2 !important;
+    }
+    .sortable-ghost .button-editor-item {
+      border-color: var(--accent-cyan);
+      box-shadow: none;
+    }
+    .sortable-drag .button-editor-item {
+      opacity: 0.95;
+      transform: scale(1.03) rotate(0.3deg) !important;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6) !important;
+      border-color: var(--accent-cyan) !important;
+      background: var(--glass-strong);
+    }
+
+    .button-editor-item.drop-bounce {
+      animation: dropBounce 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes dropBounce {
+      0% { transform: scale(1.03); }
+      50% { transform: scale(0.97); }
+      100% { transform: scale(1); }
+    }
+
+    /* ----- Preview ----- */
+    .stat-badges {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .stat-badge {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .stat-badge .num {
+      font-weight: 700;
+    }
+    .discord-preview {
+      background: #2f3136;
+      border-radius: 12px;
+      padding: 16px;
+      color: #dcddde;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    .discord-preview .header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      margin-bottom: 4px;
+    }
+    .discord-preview .header .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #5865f2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
+    .discord-preview .header .name {
+      font-weight: 600;
+      color: #fff;
+    }
+    .discord-preview .header .timestamp {
+      font-size: 0.7rem;
+      color: #72767d;
+    }
+    .discord-preview .embed {
+      background: #36393f;
+      border-left: 4px solid #2ecc71;
+      border-radius: 4px;
+      padding: 12px 16px;
+      margin-top: 4px;
+    }
+    .discord-preview .embed .title {
+      color: #00b0f4;
+      font-weight: 600;
+      font-size: 1rem;
+    }
+    .discord-preview .embed .desc {
+      color: #dcddde;
+      font-size: 0.9rem;
+      margin: 4px 0;
+    }
+    .discord-preview .embed .field-group {
+      margin-top: 6px;
+    }
+    .discord-preview .embed .field-group .field {
+      margin-bottom: 4px;
+    }
+    .discord-preview .embed .field-group .field .fname {
+      font-size: 0.8rem;
+      color: #b9bbbe;
+    }
+    .discord-preview .embed .field-group .field .fvalue {
+      font-weight: 500;
+      font-size: 0.85rem;
+    }
+    .discord-preview .embed .field-group .field .fvalue .voter-name {
+      color: #dcddde;
+    }
+    .discord-preview .embed .footer {
+      font-size: 0.7rem;
+      color: #72767d;
+      margin-top: 8px;
+    }
+    .discord-preview .buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .discord-preview .buttons .btn-preview {
+      padding: 4px 14px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      background: #4e5d94;
+      color: #fff;
+      border: none;
+    }
+    .btn-preview.primary {
+      background: #5865f2;
+    }
+    .btn-preview.secondary {
+      background: #4a4d5e;
+    }
+    .btn-preview.success {
+      background: #57e39a;
+      color: #000;
+    }
+    .btn-preview.danger {
+      background: #ef4444;
+    }
+
+    /* ----- Health ----- */
+    .health-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+    }
+    .health-card {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      padding: 12px 16px;
+    }
+    .health-card .label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+    .health-card .value {
+      font-weight: 600;
+    }
+
+    /* ----- Results modal ----- */
+    .results-modal .modal-box {
+      max-width: 750px;
+    }
+    .results-modal .search-wrap {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .results-modal .search-wrap input {
+      flex: 1;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      color: var(--text-primary);
+    }
+    .results-modal .result-group {
+      margin-bottom: 16px;
+      background: var(--glass);
+      border-radius: 8px;
+      padding: 12px 16px;
+      border: 1px solid var(--glass-border);
+    }
+    .results-modal .result-group .result-header {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+      font-size: 0.95rem;
+      margin-bottom: 8px;
+    }
+    .results-modal .result-group .result-voters {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 250px;
+      overflow-y: auto;
+    }
+    .results-modal .result-group .result-voters .voter-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--bg-1);
+    }
+    .results-modal .result-group .result-voters .voter-item img {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+    .results-modal .result-group .result-voters .voter-item .voter-info {
+      display: flex;
+      flex-direction: column;
+    }
+    .results-modal .result-group .result-voters .voter-item .voter-info .voter-name {
+      font-weight: 500;
+    }
+    .results-modal .result-group .result-voters .voter-item .voter-info .voter-time {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    /* ----- Button modal ----- */
+    .btn-modal .modal-box {
+      max-width: 500px;
+    }
+    .btn-modal .preview-box {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 500;
+    }
+    .btn-modal .preview-box .preview-btn {
+      padding: 4px 14px;
+      border-radius: 4px;
+    }
+    .btn-modal .preview-box .preview-btn.primary {
+      background: #5865f2;
+      color: #fff;
+    }
+    .btn-modal .preview-box .preview-btn.secondary {
+      background: #4a4d5e;
+      color: #fff;
+    }
+    .btn-modal .preview-box .preview-btn.success {
+      background: #57e39a;
+      color: #000;
+    }
+    .btn-modal .preview-box .preview-btn.danger {
+      background: #ef4444;
+      color: #fff;
+    }
+
+    /* Emoji Button styles */
+    .emoji-picker-trigger {
+      cursor: pointer;
+      padding: 0 8px;
+      font-size: 1.2rem;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 38px;
+      transition: border-color 0.2s;
+      flex-shrink: 0;
+    }
+    .emoji-picker-trigger:hover {
+      border-color: var(--accent-cyan);
+    }
+
+    /* Override Emoji Button's default styles to match theme */
+    .emoji-picker {
+      --background: var(--bg-2) !important;
+      --border-color: var(--glass-border) !important;
+      --category-button-color: var(--text-muted) !important;
+      --category-button-active-color: var(--accent-cyan) !important;
+      --input-background: var(--glass) !important;
+      --input-border-color: var(--glass-border) !important;
+      --input-text-color: var(--text-primary) !important;
+      --text-color: var(--text-primary) !important;
+      --shadow: 0 16px 48px rgba(0, 0, 0, 0.6) !important;
+      border: 1px solid var(--glass-border) !important;
+      border-radius: 12px !important;
+      backdrop-filter: blur(20px) !important;
+      -webkit-backdrop-filter: blur(20px) !important;
+      background: var(--bg-2) !important;
+      font-family: var(--font-body) !important;
+    }
+    .emoji-picker .emoji-button-search input {
+      background: var(--glass) !important;
+      color: var(--text-primary) !important;
+      border: 1px solid var(--glass-border) !important;
+      border-radius: 8px !important;
+    }
+    .emoji-picker .emoji-button-search input::placeholder {
+      color: var(--text-muted) !important;
+    }
+    .emoji-picker .emoji-button-category-button {
+      color: var(--text-muted) !important;
+    }
+    .emoji-picker .emoji-button-category-button.active {
+      color: var(--accent-cyan) !important;
+    }
+    .emoji-picker .emoji-button-emoji {
+      border-radius: 4px !important;
+      transition: background 0.1s !important;
+    }
+    .emoji-picker .emoji-button-emoji:hover {
+      background: rgba(255, 255, 255, 0.08) !important;
+    }
+
+    /* ----- Toast ----- */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 999999;
+      max-width: 340px;
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      background: rgba(15, 12, 28, 0.97);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      transform: translateX(120%);
+      opacity: 0;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+    .toast.show {
+      transform: translateX(0);
+      opacity: 1;
+    }
+    .toast .toast-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1.2rem;
+    }
+
+    /* ----- Responsive ----- */
+    @media (max-width: 768px) {
+      .general-grid {
+        grid-template-columns: 1fr !important;
+        gap: 16px;
+      }
+      .modal-box {
+        max-width: 100% !important;
+        margin: 10px;
+        max-height: 98vh;
+      }
+      .tabs {
+        overflow-x: auto;
+        white-space: nowrap;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+      }
+      .tabs .tab {
+        flex: 0 0 auto;
+        padding: 8px 12px;
+        font-size: 0.8rem;
+      }
+      .modal-footer {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+        padding: 12px 16px;
+      }
+      .modal-footer .left {
+        margin-right: 0;
+        width: 100%;
+        justify-content: center;
+      }
+      .discord-preview {
+        max-width: 100%;
+      }
+      .btn-modal .modal-box {
+        max-width: 95%;
+        margin: 10px;
+      }
+      .message-grid {
+        grid-template-columns: 1fr;
+      }
+      .flag-calls-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .filter-bar .desktop-filters {
+        display: none;
+      }
+      .filter-bar .mobile-filters-btn {
+        display: inline-flex;
+      }
+
+      .button-editor-item {
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .button-editor-item .btn-info {
+        font-size: 0.75rem;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      .button-editor-item .btn-info .badge-style {
+        font-size: 0.55rem;
+        padding: 1px 6px;
+      }
+      .button-editor-item .btn-info .vote-count {
+        font-size: 0.6rem;
+      }
+      .button-editor-item .drag-handle {
+        min-width: 24px;
+        min-height: 24px;
+        padding: 2px 4px;
+      }
+      .button-editor-item .drag-handle .handle-icon {
+        font-size: 1rem;
+      }
+      .button-editor-item .btn-actions .btn-sm {
+        height: 24px;
+        min-height: 24px;
+        font-size: 0.6rem;
+        padding: 0 6px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .modal-body {
+        padding: 12px 14px;
+      }
+      .modal-header {
+        padding: 12px 16px;
+      }
+      .modal-header h3 {
+        font-size: 1rem;
+      }
+      .stats-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .stat-card .number {
+        font-size: 1.5rem;
+      }
+      .flag-calls-toolbar {
+        padding: 10px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <%- include('partials/loading-screen') %>
+  <div class="app-shell">
+    <%- include('partials/sidebar', { active: 'flag_calls' }) %>
+    <div class="main-wrap">
+      <%- include('partials/topbar') %>
+      <main class="page-content">
+        <div class="container">
+          <!-- Header -->
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+            <h1 style="margin:0;">🏳 Flag Calls</h1>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-primary" id="newFlagCallBtn"><i class="bi bi-plus-lg"></i> New</button>
+              <button class="btn btn-ghost" id="exportBtn"><i class="bi bi-download"></i> Export</button>
+              <button class="btn btn-ghost" id="importBtn"><i class="bi bi-upload"></i> Import</button>
+            </div>
+          </div>
+
+          <!-- Stats -->
+          <div class="stats-grid">
+            <div class="stat-card"><div class="number" id="statTotal">0</div><div class="label">Total</div></div>
+            <div class="stat-card"><div class="number" id="statActive">0</div><div class="label">Active</div></div>
+            <div class="stat-card"><div class="number" id="statLocked">0</div><div class="label">Locked</div></div>
+            <div class="stat-card"><div class="number" id="statDeleted">0</div><div class="label">Deleted</div></div>
+            <div class="stat-card"><div class="number" id="statVotes">0</div><div class="label">Total Votes</div></div>
+          </div>
+
+          <!-- Toolbar -->
+          <div class="flag-calls-toolbar">
+            <div class="search-wrap">
+              <i class="bi bi-search"></i>
+              <input type="text" id="searchInput" placeholder="Search…" />
+            </div>
+            <div class="filter-bar">
+              <div class="desktop-filters">
+                <div id="statusFilterContainer" class="dropdown-container"></div>
+                <div id="channelFilterContainer" class="dropdown-container"></div>
+                <div id="sortDropdownContainer" class="dropdown-container"></div>
+              </div>
+              <button class="btn btn-ghost mobile-filters-btn" id="mobileFiltersBtn"><i class="bi bi-funnel"></i> Filters</button>
+            </div>
+            <div id="syncStatusBadge">
+              <span class="dot online"></span>
+              <span id="syncText">Synced</span>
+            </div>
+          </div>
+
+          <!-- Mobile filters bottom sheet -->
+          <div class="bottom-sheet-overlay" id="filterOverlay"></div>
+          <div class="bottom-sheet" id="filterSheet">
+            <div class="handle"></div>
+            <div class="field-group">
+              <label>Status</label>
+              <div id="mobileStatusFilterContainer" class="dropdown-container"></div>
+            </div>
+            <div class="field-group">
+              <label>Channel</label>
+              <div id="mobileChannelFilterContainer" class="dropdown-container"></div>
+            </div>
+            <div class="field-group">
+              <label>Sort</label>
+              <select id="mobileSortSelect" style="width:100%;padding:8px 12px;border-radius:8px;border:1px solid var(--glass-border);background:var(--glass);color:var(--text-primary);">
+                <option value="created_at_desc">Newest</option>
+                <option value="created_at_asc">Oldest</option>
+                <option value="title_asc">A–Z</option>
+                <option value="title_desc">Z–A</option>
+                <option value="votes_desc">Most Votes</option>
+                <option value="votes_asc">Least Votes</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" style="width:100%;margin-top:12px;" id="applyFiltersBtn">Apply Filters</button>
+          </div>
+
+          <!-- Grid -->
+          <div id="messageContainer">
+            <div class="empty-state" id="emptyState" style="display:none;">
+              <div class="icon">🏳</div>
+              <p style="font-size:1.2rem;font-weight:600;">No Flag Calls Yet</p>
+              <p>Create your first Discord voting message.</p>
+              <button class="btn btn-primary" id="emptyCreateBtn">Create Flag Call</button>
+            </div>
+            <div class="message-grid" id="messageGrid"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ====== Edit Modal ====== -->
+  <div class="modal-overlay" id="editModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="editModalTitle">✏️ Edit Flag Call</h3>
+        <div style="display:flex; gap:12px; align-items:center;">
+          <span class="sync-status" id="syncStatus"><span class="dot pending"></span> <span id="syncText">Unsaved</span></span>
+          <button class="close-btn" data-close="editModal">&times;</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editMessageId" />
+        <div class="tabs" id="editTabs">
+          <span class="tab active" data-tab="tabGeneral">General</span>
+          <span class="tab" data-tab="tabButtons">Buttons</span>
+          <span class="tab" data-tab="tabPreview">Preview</span>
+          <span class="tab" data-tab="tabHealth">Health</span>
+        </div>
+
+        <!-- General -->
+        <div class="tab-content active" id="tabGeneral">
+          <div class="general-grid">
+            <div class="general-left">
+              <div class="field-group">
+                <label>Title <span class="counter" id="titleCounter">0/256</span></label>
+                <input type="text" id="msgTitle" maxlength="256" />
+              </div>
+              <div class="field-group">
+                <label>Description <span class="counter" id="descCounter">0/4096</span></label>
+                <textarea id="msgDescription" rows="2" maxlength="4096"></textarea>
+              </div>
+              <div class="field-group">
+                <label>Footer <span class="counter" id="footerCounter">0/2048</span></label>
+                <input type="text" id="msgFooter" maxlength="2048" />
+              </div>
+              <div class="field-group">
+                <label>Embed Color</label>
+                <div class="color-picker-wrap">
+                  <div class="color-swatch" id="msgColorSwatch" style="background:#2ecc71;"></div>
+                  <div id="pickrContainer"></div>
+                  <input type="hidden" id="msgColorPicker" value="#2ecc71" />
+                </div>
+              </div>
+            </div>
+            <div class="general-right">
+              <div class="field-group">
+                <label>Channel</label>
+                <div id="channelDropdownContainer" class="dropdown-container"></div>
+                <div class="perm-indicator">
+                  <span class="dot yellow" id="permIndicator"></span>
+                  <span id="permText">Checking permissions…</span>
+                </div>
+              </div>
+              <div class="field-group">
+                <label>Guild</label>
+                <div id="guildDropdownContainer" class="dropdown-container"></div>
+              </div>
+              <div class="checkbox-group">
+                <input type="checkbox" id="msgLocked" />
+                <label for="msgLocked">Locked (voting disabled)</label>
+              </div>
+              <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn btn-sm btn-ghost" id="duplicateBtn"><i class="bi bi-copy"></i> Duplicate</button>
+                <button class="btn btn-sm btn-danger" id="deleteMessageBtn" style="display:none;"><i class="bi bi-trash"></i> Delete</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Buttons -->
+        <div class="tab-content" id="tabButtons">
+          <div style="display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap;">
+            <button class="btn btn-sm btn-primary" id="addButtonBtn"><i class="bi bi-plus-lg"></i> Add Button</button>
+            <div style="flex:1; min-width:150px; display:flex; align-items:center; background:var(--bg-1); border-radius:8px; padding:0 12px; border:1px solid var(--glass-border);">
+              <i class="bi bi-search" style="color:var(--text-muted);"></i>
+              <input type="text" id="buttonSearch" placeholder="Search buttons…" style="flex:1; padding:6px 0; background:transparent; border:none; color:var(--text-primary); outline:none; font-size:0.85rem;" />
+            </div>
+            <span style="font-size:0.8rem; color:var(--text-muted);" id="buttonCount">0 / 25 buttons</span>
+          </div>
+          <div id="buttonEditorList" class="button-list-editor"></div>
+          <div id="noMessageWarning" style="display:none; padding:12px; background:rgba(245,158,11,0.1); border:1px solid #f59e0b; border-radius:8px; color:#f59e0b; margin-top:8px;">
+            <i class="bi bi-exclamation-triangle"></i> Please save the message first before adding buttons.
+          </div>
+        </div>
+
+        <!-- Preview -->
+        <div class="tab-content" id="tabPreview">
+          <div class="stat-badges">
+            <span class="stat-badge"><span class="num" id="previewBtnCount">0</span> Buttons</span>
+            <span class="stat-badge"><span class="num" id="previewVoteCount">0</span> Votes</span>
+            <span class="stat-badge"><span class="num" id="previewUserCount">0</span> Users</span>
+            <span class="stat-badge"><span class="num" id="previewLastVote">—</span> Last Vote</span>
+            <span class="stat-badge"><span id="previewStatus" class="badge badge-active">🟢 Live</span></span>
+          </div>
+          <div class="discord-preview">
+            <div class="header">
+              <div class="avatar">H</div>
+              <span class="name">HyperCity Bot</span>
+              <span class="timestamp" id="previewTimestamp">Today at 5:32 PM</span>
+            </div>
+            <div class="embed" id="previewEmbed">
+              <div class="title" id="previewTitle">Flag Call Results</div>
+              <div class="desc" id="previewDesc">Live voting results…</div>
+              <div class="field-group" id="previewFields"></div>
+              <div class="footer" id="previewFooter">Click a button to vote</div>
+            </div>
+            <div class="buttons" id="previewButtons"></div>
+          </div>
+        </div>
+
+        <!-- Health -->
+        <div class="tab-content" id="tabHealth">
+          <div class="health-grid" id="healthGrid">
+            <div class="health-card"><div class="label">Status</div><div class="value" id="healthStatus">🟡 Not Created</div></div>
+            <div class="health-card"><div class="label">Guild</div><div class="value" id="healthGuild">—</div></div>
+            <div class="health-card"><div class="label">Channel</div><div class="value" id="healthChannel">—</div></div>
+            <div class="health-card"><div class="label">Message ID</div><div class="value" id="healthMessageId">—</div></div>
+            <div class="health-card"><div class="label">Buttons</div><div class="value" id="healthButtons">0 / 25</div></div>
+            <div class="health-card"><div class="label">Votes</div><div class="value" id="healthVotes">0</div></div>
+            <div class="health-card"><div class="label">Last Sync</div><div class="value" id="healthLastSync">—</div></div>
+            <div class="health-card"><div class="label">Bot Status</div><div class="value" id="healthBotStatus">🟢 Online</div></div>
+          </div>
+          <button class="btn btn-sm btn-ghost" id="checkSyncBtn" style="margin-top:12px;"><i class="bi bi-arrow-repeat"></i> Check Sync</button>
+        </div>
+      </div>
+      <div class="modal-footer" id="modalFooter">
+        <div class="left unsaved-indicator" id="unsavedIndicator" style="display:none;">
+          <i class="bi bi-exclamation-triangle"></i> Unsaved changes
+        </div>
+        <button class="btn btn-ghost" data-close="editModal">Close</button>
+        <button class="btn btn-primary" id="saveMessageBtn"><i class="bi bi-check-lg"></i> Save</button>
+        <button class="btn btn-success" id="sendToDiscordBtn"><i class="bi bi-send"></i> Send</button>
+        <button class="btn btn-results" id="viewResultsBtn"><i class="bi bi-bar-chart"></i> Results</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== Results Modal ====== -->
+  <div class="modal-overlay results-modal" id="resultsModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>📊 Results</h3>
+        <button class="close-btn" data-close="resultsModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="search-wrap">
+          <input type="text" id="resultsSearch" placeholder="Search voter…" />
+          <button class="btn btn-sm btn-ghost" id="refreshResultsModalBtn"><i class="bi bi-arrow-repeat"></i> Refresh</button>
+          <button class="btn btn-sm btn-ghost" id="exportResultsBtn"><i class="bi bi-download"></i> Export</button>
+          <button class="btn btn-sm btn-danger" id="resetVotesModalBtn"><i class="bi bi-trash"></i> Reset Votes</button>
+        </div>
+        <div id="resultsModalContainer"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" data-close="resultsModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== Button Modal ====== -->
+  <div class="modal-overlay btn-modal" id="buttonModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="buttonModalTitle">➕ Add Button</h3>
+        <button class="close-btn" data-close="buttonModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editButtonId" />
+        <input type="hidden" id="buttonParentMessageId" />
+        <div class="field-group">
+          <label>Preview</label>
+          <div class="preview-box">
+            <span id="btnPreviewEmoji">⚔️</span>
+            <span class="preview-btn primary" id="btnPreviewStyle">Attack</span>
+          </div>
+        </div>
+        <div class="field-group">
+          <label>Label *</label>
+          <input type="text" id="btnLabel" placeholder="Attack" />
+        </div>
+        <div class="field-group">
+          <label>Emoji</label>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="text" id="btnEmoji" placeholder="⚔️" style="flex:1;" />
+            <span class="emoji-picker-trigger" id="emojiPickerTrigger">😀</span>
+          </div>
+        </div>
+        <div class="field-group">
+          <label>Style</label>
+          <select id="btnStyle">
+            <option value="1">Primary (Blurple)</option>
+            <option value="2">Secondary (Grey)</option>
+            <option value="3">Success (Green)</option>
+            <option value="4">Danger (Red)</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label>Value (optional numeric ID)</label>
+          <input type="number" id="btnValue" placeholder="e.g. 100" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" data-close="buttonModal">Cancel</button>
+        <button class="btn btn-danger" id="deleteButtonBtn" style="display:none;">Delete</button>
+        <button class="btn btn-primary" id="saveButtonBtn">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== Confirm Modal ====== -->
+  <div class="modal-overlay" id="confirmModal">
+    <div class="modal-box" style="max-width:420px;">
+      <div class="modal-header">
+        <h3 id="confirmTitle">Confirm</h3>
+        <button class="close-btn" data-close="confirmModal">&times;</button>
+      </div>
+      <div class="modal-body"><p id="confirmMessage">Are you sure?</p></div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" data-close="confirmModal">Cancel</button>
+        <button class="btn btn-danger" id="confirmOkBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <%- include('partials/scripts') %>
+  <!-- Pickr (local) -->
+  <script src="/js/pickr.min.js"></script>
+  <script>
+    window.__CSRF_TOKEN__ = '<%- csrfToken %>';
+    window.__DISCORD_GUILD_ID__ = '<%- process.env.DISCORD_GUILD_ID || "" %>';
+  </script>
+  <script src="/js/dropdown.js"></script>
+  <script src="/js/flag-calls.js"></script>
+
+  <!-- Emoji Button initialization -->
+  <script>
+    (function() {
+      'use strict';
+
+      // Wait for the DOM and the EmojiButton library to be ready
+      function initEmojiPicker() {
+        const trigger = document.getElementById('emojiPickerTrigger');
+        const emojiInput = document.getElementById('btnEmoji');
+
+        if (!trigger || !emojiInput || typeof EmojiButton === 'undefined') {
+          return;
+        }
+
+        // Create the emoji picker instance
+        const picker = new EmojiButton({
+          emojiSize: 28,
+          emojiPerRow: 8,
+          rows: 7,
+          theme: 'dark',
+        });
+
+        // When an emoji is selected
+        picker.on('emoji', function(emoji) {
+          emojiInput.value = emoji;
+          if (typeof updateButtonPreview === 'function') {
+            updateButtonPreview();
+          }
+        });
+
+        // Toggle picker on trigger click
+        trigger.addEventListener('click', function(e) {
+          e.stopPropagation();
+          picker.togglePicker(trigger);
+        });
+
+        // Close picker when the button modal closes
+        const buttonModal = document.getElementById('buttonModal');
+        if (buttonModal) {
+          const observer = new MutationObserver(function() {
+            if (!buttonModal.classList.contains('open')) {
+              if (picker.pickerVisible) {
+                picker.hidePicker();
+              }
+            }
+          });
+          observer.observe(buttonModal, { attributes: true, attributeFilter: ['class'] });
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initEmojiPicker);
+      } else {
+        initEmojiPicker();
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,2615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('partials/head', { title: t['bot.page.title'] || 'Bot · DM Manager' }) %>
+  <link rel="stylesheet" href="/css/pages/bot.css" />
+  <style>
+    /* ── Tabs ── */
+    .bot-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      border-bottom: 1px solid var(--glass-border);
+      margin-bottom: 24px;
+      padding-bottom: 4px;
+    }
+    .bot-tab {
+      padding: 10px 18px;
+      border-radius: 8px 8px 0 0;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: all 0.15s;
+      border-bottom: 2px solid transparent;
+    }
+    .bot-tab:hover { color: var(--text-primary); background: var(--glass); }
+    .bot-tab.active { color: var(--text-primary); border-bottom-color: var(--accent-cyan); background: var(--glass); }
+    .bot-panel { display: none; }
+    .bot-panel.active { display: block; }
+
+    /* ── Commands ── */
+    .commands-search {
+      margin-bottom: 16px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .commands-search input {
+      flex: 1;
+      min-width: 200px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: var(--bg-2);
+      color: var(--text-primary);
+      font-size: 0.9rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .commands-search input:focus {
+      outline: none;
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 0 3px rgba(79,209,255,0.15);
+    }
+    .commands-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .command-card {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
+    }
+    .command-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(88,101,242,0.15);
+    }
+    .command-card.hidden { display: none; }
+    .command-info { flex: 1; min-width: 140px; }
+    .command-name { font-family: var(--font-mono); font-weight: 600; font-size: 1rem; color: var(--text-primary); }
+    .command-desc { font-size: 0.85rem; color: var(--text-muted); margin-top: 2px; }
+    .command-toggle { flex-shrink: 0; margin-left: 12px; display: flex; align-items: center; gap: 8px; }
+    .toggle-switch {
+      width: 48px; height: 28px;
+      background: var(--glass-strong);
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      cursor: pointer;
+      position: relative;
+      transition: background 0.3s, border-color 0.3s, box-shadow 0.3s;
+      display: inline-block;
+    }
+    .toggle-switch.active {
+      background: var(--accent-blurple);
+      border-color: var(--accent-blurple);
+    }
+    .toggle-switch .toggle-knob {
+      width: 22px; height: 22px;
+      background: #fff;
+      border-radius: 50%;
+      position: absolute;
+      top: 2px; left: 2px;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    .toggle-switch.active .toggle-knob { transform: translateX(20px); }
+    .toggle-switch.glow { box-shadow: 0 0 20px rgba(88,101,242,0.5); }
+    .toggle-feedback { font-size: 0.7rem; font-weight: 600; color: var(--accent-green); opacity: 0; transition: opacity 0.3s; }
+    .toggle-feedback.show { opacity: 1; }
+    .toggle-status { font-size: 0.7rem; font-weight: 600; color: var(--text-muted); }
+    .toggle-status.on { color: var(--accent-green); }
+    .toggle-status.off { color: var(--text-muted); }
+
+    /* ── Guild Cleanup ── */
+    .dm-info-box {
+      display: flex; gap: 14px; padding: 14px 18px;
+      background: rgba(79,209,255,0.05);
+      border: 1px solid rgba(79,209,255,0.15);
+      border-radius: 12px; margin-bottom: 20px; align-items: flex-start;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .dm-info-box:hover { background: rgba(79,209,255,0.08); border-color: rgba(79,209,255,0.3); }
+    .dm-info-icon { font-size: 1.3rem; color: var(--accent-cyan); flex-shrink: 0; margin-top: 2px; }
+    .dm-info-content { flex: 1; }
+    .dm-info-title { font-weight: 600; font-size: 0.9rem; color: var(--text-primary); margin-bottom: 4px; }
+    .dm-info-list { list-style: none; padding: 0; margin: 0; }
+    .dm-info-list li { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--text-muted); padding: 2px 0; }
+    .dm-info-list li i { color: var(--accent-green); font-size: 0.8rem; flex-shrink: 0; }
+
+    .dm-stats-dashboard {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 10px; margin-bottom: 20px;
+    }
+    .dm-stat-dash {
+      background: var(--glass); border-radius: 12px; padding: 10px 12px; text-align: center;
+      border: 1px solid var(--glass-border); transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .dm-stat-dash:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(88,101,242,0.1); }
+    .dm-stat-dash .label { font-size: 0.6rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.04em; }
+    .dm-stat-dash .value { font-weight: 700; font-size: 1.2rem; font-family: var(--font-mono); color: var(--text-primary); }
+
+    .dm-current-user {
+      display: none; align-items: center; gap: 14px; padding: 12px 16px;
+      background: var(--glass); border-radius: 12px; border: 1px solid var(--glass-border);
+      margin-bottom: 16px; position: relative; overflow: hidden;
+      transition: opacity 0.3s, transform 0.3s;
+    }
+    .dm-current-user.fade-out { opacity: 0; transform: translateY(-10px); }
+    .dm-current-user.fade-in { animation: fadeSlideUp 0.35s ease forwards; }
+    @keyframes fadeSlideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .dm-current-user::before {
+      content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%;
+      background: var(--accent-cyan); animation: pulseGlow 1.5s ease-in-out infinite;
+    }
+    @keyframes pulseGlow { 0%,100% { opacity: 0.4; } 50% { opacity: 1; } }
+    .dm-current-user-avatar img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid var(--glass-border); }
+    .dm-current-user-info { flex: 1; }
+    .dm-current-user-name { font-weight: 600; font-size: 1rem; color: var(--text-primary); }
+    .dm-current-user-id { font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono); }
+    .dm-current-user-status { font-size: 0.7rem; color: var(--accent-cyan); font-weight: 500; animation: pulseText 1s ease-in-out infinite; }
+    @keyframes pulseText { 0%,100% { opacity: 0.7; } 50% { opacity: 1; } }
+
+    .dm-progress-ring-wrap { display: flex; align-items: center; gap: 20px; margin-bottom: 16px; }
+    .dm-progress-ring { position: relative; width: 80px; height: 80px; flex-shrink: 0; }
+    .dm-progress-ring svg { transform: rotate(-90deg); width: 80px; height: 80px; }
+    .dm-progress-ring .bg { fill: none; stroke: var(--glass-strong); stroke-width: 6; }
+    .dm-progress-ring .progress { fill: none; stroke: url(#ringGradient); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 226.19; stroke-dashoffset: 226.19; transition: stroke-dashoffset 0.5s ease; }
+    .dm-progress-ring .center-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; font-size: 0.9rem; color: var(--text-primary); font-family: var(--font-mono); line-height: 1.2; }
+    .dm-progress-ring .center-text .sub { font-size: 0.55rem; font-weight: 500; color: var(--text-muted); text-transform: uppercase; }
+
+    .dm-progress-bar { width: 100%; height: 6px; background: var(--glass); border-radius: 999px; overflow: hidden; margin-bottom: 8px; flex: 1; }
+    .dm-progress-bar .fill { height: 100%; background: linear-gradient(90deg, var(--accent-blurple), var(--accent-cyan)); width: 0%; transition: width 0.3s ease; border-radius: 999px; }
+
+    .dm-progress-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 8px; margin-bottom: 12px; }
+    .dm-stat { background: var(--glass); border-radius: 10px; padding: 8px 10px; text-align: center; border: 1px solid var(--glass-border); }
+    .dm-stat-label { display: block; font-size: 0.6rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.04em; }
+    .dm-stat-value { display: block; font-size: 1.1rem; font-weight: 700; font-family: var(--font-mono); color: var(--text-primary); }
+
+    .dm-timeline { max-height: 200px; overflow-y: auto; margin-top: 12px; padding: 8px 0; border-top: 1px solid var(--glass-border); transition: max-height 0.4s ease, box-shadow 0.4s ease; }
+    .dm-timeline.glow { box-shadow: 0 0 20px rgba(88,101,242,0.35); border-radius: 12px; padding: 8px 12px; }
+    .dm-timeline-item { display: flex; gap: 10px; padding: 6px 8px; border-radius: 8px; margin-bottom: 4px; animation: fadeSlideUp 0.2s ease; align-items: flex-start; }
+    .dm-timeline-item .icon { flex-shrink: 0; margin-top: 2px; font-size: 0.8rem; }
+    .dm-timeline-item .icon.success { color: var(--accent-green); }
+    .dm-timeline-item .icon.skip { color: var(--accent-amber); }
+    .dm-timeline-item .icon.fail { color: var(--danger); }
+    .dm-timeline-item .icon.info { color: var(--accent-cyan); }
+    .dm-timeline-item .content { flex: 1; font-size: 0.85rem; line-height: 1.4; color: var(--text-primary); }
+    .dm-timeline-item .content .time { font-size: 0.7rem; color: var(--text-muted); font-family: var(--font-mono); margin-right: 6px; }
+    .dm-timeline-item .content .username { font-weight: 600; }
+    .dm-timeline-item .content .detail { color: var(--text-muted); }
+
+    .dm-completion-modal-overlay {
+      display: none; position: fixed; inset: 0; z-index: 1000;
+      background: rgba(0,0,0,0.6); backdrop-filter: blur(8px);
+      align-items: center; justify-content: center; animation: fadeIn 0.3s ease;
+    }
+    .dm-completion-modal-overlay.open { display: flex; }
+    .dm-completion-modal {
+      background: var(--bg-2); border: 1px solid var(--glass-border); border-radius: var(--radius);
+      max-width: 420px; width: 90%; padding: 32px 28px 28px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.6); text-align: center; animation: scaleIn 0.4s ease;
+    }
+    @keyframes scaleIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .dm-completion-modal .icon { font-size: 3rem; color: var(--accent-green); margin-bottom: 12px; }
+    .dm-completion-modal h2 { margin: 0 0 4px 0; font-weight: 700; color: var(--text-primary); }
+    .dm-completion-modal .sub { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 20px; }
+    .dm-completion-modal .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+    .dm-completion-modal .stat-item { background: var(--glass); border-radius: 10px; padding: 10px; }
+    .dm-completion-modal .stat-item .label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; }
+    .dm-completion-modal .stat-item .value { font-weight: 700; font-size: 1.2rem; font-family: var(--font-mono); color: var(--text-primary); }
+    .dm-completion-modal .actions { display: flex; gap: 10px; justify-content: center; }
+
+    .confetti-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 999; overflow: hidden; }
+    .confetti-piece { position: absolute; width: 10px; height: 10px; border-radius: 2px; animation: confettiFall 3s ease-in forwards; }
+    @keyframes confettiFall { 0% { transform: translateY(-20px) rotate(0deg); opacity: 1; } 100% { transform: translateY(100vh) rotate(720deg); opacity: 0; } }
+
+    /* ── API Explorer ── */
+    .api-summary {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 10px; margin-bottom: 20px;
+    }
+    .api-stat {
+      background: var(--glass); border-radius: 12px; padding: 10px 12px; text-align: center;
+      border: 1px solid var(--glass-border);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .api-stat:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(88,101,242,0.1); }
+    .api-stat .label { display: block; font-size: 0.6rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.04em; }
+    .api-stat .value { display: block; font-weight: 700; font-size: 1.2rem; font-family: var(--font-mono); color: var(--text-primary); transition: all 0.3s; }
+
+    .api-toolbar {
+      display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center;
+      position: sticky; top: 0; z-index: 10;
+      background: var(--bg-1); padding: 8px 0;
+      backdrop-filter: blur(8px);
+      border-radius: 0 0 12px 12px;
+      transition: box-shadow 0.3s;
+    }
+    .api-toolbar.scrolled {
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+    .api-search {
+      flex: 1; min-width: 180px; display: flex; align-items: center;
+      background: var(--bg-2); border: 1px solid var(--glass-border); border-radius: 12px; padding: 0 12px;
+      transition: border 0.2s, box-shadow 0.2s;
+    }
+    .api-search:focus-within { border-color: var(--accent-cyan); box-shadow: 0 0 0 3px rgba(79,209,255,0.15); }
+    .api-search i { color: var(--text-muted); margin-right: 8px; }
+    .api-search input { flex: 1; background: none; border: none; padding: 10px 0; color: var(--text-primary); font-size: 0.9rem; outline: none; }
+    .api-filters {
+      display: flex; flex-wrap: wrap; gap: 6px;
+    }
+    .api-filters select {
+      background: var(--bg-2); border: 1px solid var(--glass-border); border-radius: 10px;
+      padding: 8px 12px; color: var(--text-primary); font-size: 0.85rem; cursor: pointer; outline: none;
+      transition: border 0.2s;
+    }
+    .api-filters select:focus { border-color: var(--accent-cyan); }
+    .api-filters .filter-toggle {
+      display: none;
+      background: var(--bg-2); border: 1px solid var(--glass-border); border-radius: 10px;
+      padding: 8px 12px; color: var(--text-primary); cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .api-actions { display: flex; gap: 6px; align-items: center; }
+    .api-actions .btn { font-size: 0.8rem; padding: 6px 12px; }
+    .api-floating-refresh {
+      position: fixed; bottom: 24px; right: 24px; z-index: 100;
+      width: 48px; height: 48px; border-radius: 50%;
+      background: var(--accent-blurple); color: #fff; border: none;
+      box-shadow: 0 4px 20px rgba(88,101,242,0.4);
+      cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem;
+    }
+    .api-floating-refresh:hover { transform: scale(1.05); box-shadow: 0 6px 28px rgba(88,101,242,0.6); }
+
+    .api-group { margin-bottom: 12px; }
+    .api-group-header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 12px; background: var(--glass); border-radius: 10px;
+      cursor: pointer; font-weight: 600; font-size: 0.95rem;
+      color: var(--text-primary); border: 1px solid var(--glass-border);
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .api-group-header:hover { background: var(--glass-strong); border-color: var(--accent-cyan); }
+    .api-group-header .badge {
+      background: var(--glass-strong); padding: 2px 10px; border-radius: 999px;
+      font-size: 0.7rem; color: var(--text-muted);
+    }
+    .api-group-body {
+      margin-top: 6px; padding-left: 8px;
+      overflow: hidden;
+      transition: max-height 0.4s cubic-bezier(.22,1,.36,1), opacity 0.3s cubic-bezier(.22,1,.36,1);
+      max-height: 9999px;
+      opacity: 1;
+    }
+    .api-group-body.collapsed {
+      max-height: 0;
+      opacity: 0;
+      padding-top: 0;
+      margin-top: 0;
+    }
+
+    .api-card {
+      background: var(--glass); border: 1px solid var(--glass-border); border-radius: 12px;
+      padding: 14px 18px; margin-bottom: 8px;
+      transition: transform 0.2s cubic-bezier(.22,1,.36,1), box-shadow 0.2s cubic-bezier(.22,1,.36,1), border-color 0.2s cubic-bezier(.22,1,.36,1), opacity 0.3s cubic-bezier(.22,1,.36,1);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      cursor: pointer;
+      opacity: 0;
+      transform: translateY(12px);
+      animation: none;
+    }
+    .api-card.visible {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.35s cubic-bezier(.22,1,.36,1), transform 0.35s cubic-bezier(.22,1,.36,1);
+    }
+    .api-card:hover {
+      transform: translateY(-3px) scale(1.01);
+      box-shadow: 0 8px 28px rgba(88,101,242,0.18);
+      border-color: var(--accent-cyan);
+    }
+    .api-card:hover .method-badge {
+      transform: scale(1.05);
+      box-shadow: 0 0 16px rgba(88,101,242,0.2);
+    }
+    .api-card .method-badge {
+      font-family: var(--font-mono); font-weight: 700; font-size: 0.7rem;
+      padding: 4px 10px; border-radius: 6px; flex-shrink: 0; min-width: 56px; text-align: center;
+      transition: all 0.2s cubic-bezier(.22,1,.36,1);
+    }
+    .method-GET { background: rgba(57,204,141,0.15); color: var(--accent-green); border: 1px solid rgba(57,204,141,0.3); }
+    .method-POST { background: rgba(88,101,242,0.15); color: var(--accent-blurple); border: 1px solid rgba(88,101,242,0.3); }
+    .method-PUT { background: rgba(255,180,84,0.15); color: var(--accent-amber); border: 1px solid rgba(255,180,84,0.3); }
+    .method-PATCH { background: rgba(155,92,255,0.15); color: var(--accent-purple); border: 1px solid rgba(155,92,255,0.3); }
+    .method-DELETE { background: rgba(255,107,107,0.15); color: var(--danger); border: 1px solid rgba(255,107,107,0.3); }
+    .method-OPTIONS { background: rgba(128,128,128,0.15); color: #888; border: 1px solid rgba(128,128,128,0.3); }
+    .method-MULTI { background: rgba(255,255,255,0.05); color: var(--text-muted); border: 1px solid var(--glass-border); }
+
+    .api-card .endpoint { flex: 1; min-width: 120px; font-family: var(--font-mono); font-size: 0.9rem; color: var(--text-primary); word-break: break-all; }
+    .api-card .endpoint .copy-btn {
+      background: none; border: none; color: var(--text-muted); cursor: pointer; margin-left: 6px; padding: 0 4px;
+      transition: color 0.2s, transform 0.2s;
+      font-size: 0.9rem;
+    }
+    .api-card .endpoint .copy-btn:hover { color: var(--accent-cyan); transform: scale(1.1); }
+    .api-card .endpoint .copy-btn.copied { color: var(--accent-green); }
+    .api-card .meta { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 0.75rem; color: var(--text-muted); align-items: center; }
+    .api-card .meta .file { color: var(--accent-cyan); }
+    .api-card .meta .folder { color: var(--text-muted); }
+    .api-card .meta .auth { color: var(--accent-green); }
+    .api-card .meta .noauth { color: var(--text-muted); }
+    .api-card .meta .perm { color: var(--accent-amber); }
+    .api-card .meta .midd { color: var(--text-muted); font-style: italic; }
+
+    .api-card .quality-badge {
+      font-size: 0.6rem; padding: 2px 8px; border-radius: 999px;
+      background: rgba(255,180,84,0.15); color: var(--accent-amber);
+      border: 1px solid rgba(255,180,84,0.2);
+      animation: pulseBadge 2s infinite;
+    }
+    .api-card .quality-badge.error { background: rgba(255,107,107,0.15); color: var(--danger); border-color: rgba(255,107,107,0.2); }
+    .api-card .quality-badge.success { background: rgba(57,204,141,0.15); color: var(--accent-green); border-color: rgba(57,204,141,0.2); }
+    @keyframes pulseBadge {
+      0%, 100% { opacity: 0.8; }
+      50% { opacity: 1; }
+    }
+
+    /* Skeleton */
+    .api-skeleton .skeleton-card {
+      background: var(--glass); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px;
+      border: 1px solid var(--glass-border);
+      position: relative;
+      overflow: hidden;
+    }
+    .skeleton-line {
+      height: 12px; background: var(--glass-strong); border-radius: 6px; margin-bottom: 6px;
+      position: relative;
+      overflow: hidden;
+    }
+    .skeleton-line::after {
+      content: ''; position: absolute; top: 0; left: -150%; width: 150%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent);
+      animation: shimmer 1.5s infinite;
+    }
+    @keyframes shimmer {
+      0% { left: -150%; }
+      100% { left: 150%; }
+    }
+    .skeleton-line.short { width: 60%; }
+
+    /* ── Drawer ── */
+    .api-drawer-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(0,0,0,0.4);
+      backdrop-filter: blur(0px);
+      justify-content: flex-end;
+      align-items: center;
+      transition: backdrop-filter 0.25s cubic-bezier(.22,1,.36,1), background 0.25s cubic-bezier(.22,1,.36,1);
+    }
+    .api-drawer-overlay.open {
+      display: flex;
+      backdrop-filter: blur(8px);
+      background: rgba(0,0,0,0.6);
+    }
+    .api-drawer {
+      background: var(--bg-2);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+      width: 480px;
+      max-width: 95vw;
+      height: 90vh;
+      margin: auto 18px auto auto;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: slideInRight 0.3s cubic-bezier(.22,1,.36,1);
+      box-shadow: 0 16px 64px rgba(0,0,0,0.4);
+    }
+    @keyframes slideInRight {
+      from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+    .api-drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 20px 12px 20px;
+      border-bottom: 1px solid var(--glass-border);
+      background: var(--bg-2);
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      flex-shrink: 0;
+      min-height: 60px;
+    }
+    .api-drawer-header h4 {
+      margin: 0;
+      font-weight: 600;
+      font-size: 1.1rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+    .api-drawer-header .close-btn {
+      background: var(--glass-strong);
+      border: 1px solid var(--glass-border);
+      border-radius: 50%;
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-primary);
+      font-size: 1.2rem;
+      cursor: pointer;
+      transition: background 0.2s;
+      flex-shrink: 0;
+      margin-left: 10px;
+    }
+    .api-drawer-header .close-btn:hover {
+      background: var(--glass);
+    }
+    .api-drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px 20px 20px;
+    }
+    .api-drawer-body .detail-row {
+      display: flex;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      opacity: 0;
+      animation: fadeRow 0.3s cubic-bezier(.22,1,.36,1) forwards;
+    }
+    .api-drawer-body .detail-row:nth-child(1) { animation-delay: 0.05s; }
+    .api-drawer-body .detail-row:nth-child(2) { animation-delay: 0.10s; }
+    .api-drawer-body .detail-row:nth-child(3) { animation-delay: 0.15s; }
+    .api-drawer-body .detail-row:nth-child(4) { animation-delay: 0.20s; }
+    .api-drawer-body .detail-row:nth-child(5) { animation-delay: 0.25s; }
+    .api-drawer-body .detail-row:nth-child(6) { animation-delay: 0.30s; }
+    .api-drawer-body .detail-row:nth-child(7) { animation-delay: 0.35s; }
+    @keyframes fadeRow { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+    .api-drawer-body .detail-row .label { color: var(--text-muted); min-width: 100px; font-weight: 500; flex-shrink: 0; }
+    .api-drawer-body .detail-row .value { color: var(--text-primary); word-break: break-all; }
+    .api-drawer-body .detail-row .value code { background: var(--glass); padding: 2px 8px; border-radius: 4px; font-size: 0.85rem; }
+    .api-drawer-body .description { margin-top: 12px; color: var(--text-muted); font-style: italic; }
+
+    /* ── Test panel inside drawer ── */
+    .api-test-section {
+      margin-top: 20px;
+      border-top: 1px solid var(--glass-border);
+      padding-top: 16px;
+    }
+    .api-test-section h5 {
+      margin: 0 0 12px 0;
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--text-primary);
+    }
+    .api-test-params {
+      margin-bottom: 12px;
+    }
+    .api-test-params .param-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+    .api-test-params .param-row label {
+      min-width: 80px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    .api-test-params .param-row input,
+    .api-test-params .param-row textarea,
+    .api-test-params .param-row select {
+      flex: 1;
+      min-width: 120px;
+      background: var(--bg-2);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      color: var(--text-primary);
+      font-size: 0.85rem;
+      font-family: var(--font-mono);
+    }
+    .api-test-params .param-row textarea {
+      min-height: 60px;
+      resize: vertical;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+    .api-test-params .param-row input:focus,
+    .api-test-params .param-row textarea:focus,
+    .api-test-params .param-row select:focus {
+      border-color: var(--accent-cyan);
+      outline: none;
+    }
+    .api-test-params .param-row .param-label {
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+    /* Dropdown wrapper for inline custom dropdown */
+    .api-test-params .param-row .hc-dropdown {
+      flex: 1;
+      min-width: 120px;
+    }
+    .api-test-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .api-test-actions .btn {
+      font-size: 0.8rem;
+      padding: 6px 16px;
+    }
+    .api-test-response {
+      margin-top: 12px;
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--bg-2);
+      display: none;
+      flex-shrink: 0;
+    }
+    .api-test-response.visible {
+      display: block;
+    }
+    .api-test-response .resp-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      background: var(--glass-strong);
+      border-bottom: 1px solid var(--glass-border);
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .api-test-response .resp-header .status {
+      font-weight: 700;
+    }
+    .api-test-response .resp-header .status.ok { color: var(--accent-green); }
+    .api-test-response .resp-header .status.error { color: var(--danger); }
+    .api-test-response .resp-body {
+      padding: 12px 14px;
+      max-height: 300px;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--text-primary);
+    }
+    .api-test-response .resp-body .empty {
+      color: var(--text-muted);
+      font-style: italic;
+    }
+    /* Pre-filled URL preview */
+    .api-url-preview {
+      margin-top: 8px;
+      padding: 8px 12px;
+      background: var(--glass);
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--accent-cyan);
+      word-break: break-all;
+      border: 1px solid var(--glass-border);
+    }
+
+    /* Ripple */
+    .ripple {
+      position: relative;
+      overflow: hidden;
+    }
+    .ripple-effect {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.3);
+      transform: scale(0);
+      animation: rippleAnim 0.6s linear;
+      pointer-events: none;
+    }
+    @keyframes rippleAnim {
+      to { transform: scale(4); opacity: 0; }
+    }
+
+    /* Keyboard hint */
+    .kbd-hint {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      background: var(--glass-strong);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      border: 1px solid var(--glass-border);
+      margin-left: 4px;
+    }
+
+    /* Empty state */
+    .api-empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-muted);
+    }
+    .api-empty-state i { font-size: 3rem; color: var(--text-muted); margin-bottom: 12px; display: block; }
+    .api-empty-state h4 { color: var(--text-primary); margin: 0 0 8px; }
+    .api-empty-state p { margin: 0; }
+    .api-empty-state .btn { margin-top: 12px; }
+
+    /* Error state */
+    .api-error-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--danger);
+    }
+    .api-error-state i { font-size: 3rem; margin-bottom: 12px; display: block; }
+    .api-error-state h4 { color: var(--text-primary); margin: 0 0 8px; }
+    .api-error-state p { margin: 0; }
+    .api-error-state .btn { margin-top: 12px; }
+
+    @media (max-width: 640px) {
+      .commands-grid { grid-template-columns: 1fr; }
+      .command-card { flex-wrap: wrap; }
+      .command-info { width: 100%; }
+      .command-toggle { margin-left: 0; margin-top: 8px; width: 100%; display: flex; justify-content: flex-end; }
+      .dm-stats-dashboard { grid-template-columns: repeat(3, 1fr); }
+      .dm-progress-ring-wrap { flex-direction: column; align-items: center; }
+      .dm-progress-stats { grid-template-columns: repeat(3, 1fr); }
+      .dm-completion-modal .stats-grid { grid-template-columns: 1fr 1fr; }
+      .dm-current-user { flex-wrap: wrap; }
+      .api-toolbar { flex-direction: column; align-items: stretch; }
+      .api-filters { flex-wrap: wrap; }
+      .api-filters select { flex: 1; min-width: 80px; }
+      .api-filters .filter-toggle { display: inline-block; }
+      .api-filters .filter-group { display: none; }
+      .api-filters .filter-group.open { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+      .api-card { flex-direction: column; align-items: stretch; }
+      .api-card .meta { justify-content: flex-start; }
+      .api-summary { grid-template-columns: repeat(4, 1fr); }
+      .api-drawer { width: 100%; max-width: 100%; height: 100vh; border-radius: 0; margin: 0; }
+      .api-drawer-body .detail-row .label { min-width: 70px; }
+    }
+
+    @keyframes fadeSlideUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  </style>
+</head>
+<body>
+  <%- include('partials/loading-screen') %>
+  <div class="app-shell">
+    <%- include('partials/sidebar', { active: 'bot' }) %>
+    <div class="main-wrap">
+      <%- include('partials/topbar') %>
+      <main class="page-content">
+        <div class="container">
+          <h1 style="margin-bottom:8px;"><i class="bi bi-robot"></i> <%= t['bot.page.title'] || 'Bot Manager' %></h1>
+          <p class="text-muted" style="margin-bottom:24px;"><%= t['bot.page.subtitle'] || 'Manage bot commands and direct messages' %></p>
+
+          <!-- ─── TABS ─── -->
+          <div class="bot-tabs" id="botTabs">
+            <div class="bot-tab active" data-panel="delete"><%= t['bot.tabs.delete'] || 'Delete' %></div>
+            <div class="bot-tab" data-panel="guild"><%= t['bot.tabs.guild'] || 'Guild Cleanup' %></div>
+            <div class="bot-tab" data-panel="commands"><%= t['bot.tabs.commands'] || 'Commands' %></div>
+            <div class="bot-tab" data-panel="api"><i class="bi bi-code-square"></i> <%= t['bot.tabs.api'] || 'API Explorer' %></div>
+          </div>
+
+          <!-- ─── PANELS ─── -->
+
+          <!-- DELETE PANEL (existing) -->
+          <div class="bot-panel active" id="panel-delete">
+            <div class="dm-grid">
+              <div class="dm-card">
+                <div class="dm-card-header">
+                  <h3><i class="bi bi-trash3"></i> <%= t['bot.dm.delete.title'] || 'Delete Bot Messages' %></h3>
+                  <p class="dm-card-subtitle"><%= t['bot.dm.delete.subtitle'] || 'Remove messages sent by the bot' %></p>
+                </div>
+                <div class="dm-segmented-control">
+                  <label class="seg-option active" data-value="stored">
+                    <input type="radio" name="deleteMode" value="stored" checked>
+                    <span><i class="bi bi-database"></i> <%= t['bot.dm.delete.stored'] || 'Stored' %></span>
+                  </label>
+                  <label class="seg-option" data-value="fetch">
+                    <input type="radio" name="deleteMode" value="fetch">
+                    <span><i class="bi bi-search"></i> <%= t['bot.dm.delete.fetch'] || 'Discover' %></span>
+                  </label>
+                </div>
+                <div id="deleteStoredMode" class="dm-mode-panel">
+                  <div class="dm-field"><label><i class="bi bi-hash"></i> <%= t['bot.dm.delete.record_ids'] || 'Record IDs' %></label><input type="text" id="deleteRecordIds" placeholder="e.g. 5, 12, 33" class="dm-input" /><span class="dm-field-hint"><%= t['bot.dm.delete.record_hint'] || 'From the database (comma separated)' %></span></div>
+                  <div class="dm-field"><label><i class="bi bi-chat"></i> <%= t['bot.dm.delete.message_ids'] || 'Discord Message IDs' %></label><input type="text" id="deleteMessageIds" placeholder="e.g. 123456789012345678, 987654321098765432" class="dm-input" /></div>
+                  <div class="dm-actions-row" style="display:flex; gap:8px; flex-wrap:wrap;"><button class="btn btn-ghost" id="previewStoredBtn"><i class="bi bi-eye"></i> <%= t['bot.dm.preview'] || 'Preview' %></button></div>
+                  <div id="storedPreview" class="dm-preview-panel" style="display:none;">
+                    <div class="dm-preview-header"><span><i class="bi bi-file-text"></i> <%= t['bot.dm.preview_to'] || 'Preview' %></span><span class="dm-preview-recipient" id="storedPreviewRecipient">—</span></div>
+                    <div class="dm-preview-content" id="storedPreviewContent"></div>
+                  </div>
+                </div>
+                <div id="deleteFetchMode" class="dm-mode-panel" style="display:none;">
+                  <div class="dm-field"><label><i class="bi bi-person"></i> <%= t['bot.dm.delete.select_member'] || 'Select Guild Member' %></label><div class="dm-dropdown-wrapper" id="guildMemberDropdown"></div><span class="dm-field-hint"><%= t['bot.dm.delete.member_hint'] || 'Search by username or Discord ID' %></span></div>
+                  <div class="dm-member-preview" id="memberPreview"><div class="preview-row"><img id="previewAvatar" class="preview-avatar" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="Avatar" /><div class="preview-info"><div class="preview-name" id="previewName">—</div><div class="preview-discord-id" id="previewDiscordId">—</div><div class="preview-stats"><span><i class="bi bi-envelope"></i> <span id="previewMsgCount">0</span> messages</span><span><i class="bi bi-calendar"></i> <span id="previewLastDm">Never</span></span></div></div></div></div>
+                  <div class="dm-field"><label><i class="bi bi-sliders"></i> <%= t['bot.dm.delete.scan_limit'] || 'Messages To Scan' %></label><div class="dm-dropdown-wrapper" id="scanLimitDropdown"></div></div>
+                  <div class="dm-checkbox-card"><label><input type="checkbox" id="deleteStoreDiscovered" checked><span><i class="bi bi-save"></i> <%= t['bot.dm.delete.store_discovered'] || 'Save discovered messages' %></span></label></div>
+                </div>
+                <div class="dm-action-button"><button class="btn btn-primary btn-block" id="dmDeleteBtn"><i class="bi bi-trash3"></i> <%= t['bot.dm.delete.start'] || 'Delete Messages' %></button></div>
+                <div class="dm-progress-panel" id="dmDeleteProgressPanel">
+                  <div class="dm-progress-header"><span><i class="bi bi-clock-history"></i> <%= t['bot.dm.progress'] || 'Progress' %></span><span class="dm-progress-percent" id="deleteProgressPercent">0%</span></div>
+                  <div class="dm-progress-bar"><div class="dm-progress-fill" id="dmDeleteProgressFill"></div></div>
+                  <div class="dm-progress-stats"><div class="dm-stat"><span class="dm-stat-label"><%= t['bot.dm.total'] || 'Total' %></span><span class="dm-stat-value" id="deleteTotal">0</span></div><div class="dm-stat"><span class="dm-stat-label"><%= t['bot.dm.deleted'] || 'Deleted' %></span><span class="dm-stat-value" id="deleteDeleted">0</span></div><div class="dm-stat"><span class="dm-stat-label"><%= t['bot.dm.failed'] || 'Failed' %></span><span class="dm-stat-value" id="deleteFailed">0</span></div></div>
+                  <div class="dm-terminal-log" id="dmDeleteActivityLog"></div>
+                  <button class="btn btn-ghost btn-sm" id="dmDeleteCompleteOk" style="display:none;"><%= t['bot.dm.ok'] || 'OK' %></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- GUILD CLEANUP PANEL (ENHANCED) -->
+          <div class="bot-panel" id="panel-guild">
+            <div class="dm-grid">
+              <div class="dm-card dm-card-guild-cleanup">
+                <div class="dm-card-header"><h3><i class="bi bi-people"></i> <%= t['bot.dm.guild_cleanup.title'] || 'Guild Cleanup' %></h3><p class="dm-card-subtitle"><%= t['bot.dm.guild_cleanup.subtitle'] || 'Delete bot messages from every guild member.' %></p></div>
+                <div class="dm-info-box"><div class="dm-info-icon"><i class="bi bi-info-circle"></i></div><div class="dm-info-content"><div class="dm-info-title"><%= t['bot.dm.guild_cleanup.info_title'] || 'What does Guild Cleanup do?' %></div><ul class="dm-info-list"><li><i class="bi bi-check-circle"></i> <%= t['bot.dm.guild_cleanup.info_1'] || 'Deletes only messages sent by this bot.' %></li><li><i class="bi bi-check-circle"></i> <%= t['bot.dm.guild_cleanup.info_2'] || 'User messages are never deleted.' %></li><li><i class="bi bi-check-circle"></i> <%= t['bot.dm.guild_cleanup.info_3'] || 'Closed DMs are skipped.' %></li><li><i class="bi bi-check-circle"></i> <%= t['bot.dm.guild_cleanup.info_4'] || 'Discord rate limits are automatically respected.' %></li></ul></div></div>
+                <div class="dm-stats-dashboard" id="dmStatsDashboard"><div class="dm-stat-dash"><div class="label"><%= t['bot.dm.members'] || 'Members' %></div><div class="value" id="dashMembers">—</div></div><div class="dm-stat-dash"><div class="label"><%= t['bot.dm.deleted'] || 'Deleted' %></div><div class="value" id="dashDeleted">0</div></div><div class="dm-stat-dash"><div class="label"><%= t['bot.dm.skipped'] || 'Skipped' %></div><div class="value" id="dashSkipped">0</div></div><div class="dm-stat-dash"><div class="label"><%= t['bot.dm.failed'] || 'Failed' %></div><div class="value" id="dashFailed">0</div></div></div>
+                <div class="dm-field"><label><i class="bi bi-sliders"></i> <%= t['bot.dm.guild_cleanup.limit'] || 'Max Messages Per User' %></label><div class="dm-dropdown-wrapper" id="guildLimitDropdown"></div></div>
+                <div class="dm-field"><label><i class="bi bi-clock"></i> <%= t['bot.dm.guild_cleanup.delay'] || 'Delay Between Users' %></label><div class="dm-dropdown-wrapper" id="guildDelayDropdown"></div></div>
+                <div class="dm-collapsible"><div class="dm-collapsible-header" id="advancedToggle"><i class="bi bi-chevron-down" id="advancedIcon"></i><span><%= t['bot.dm.guild_cleanup.advanced'] || 'Advanced Options' %></span></div><div class="dm-collapsible-body" id="advancedBody"><div class="dm-checkbox-grid"><div class="dm-checkbox-card"><label><input type="checkbox" id="guildContinueErrors" checked><span><i class="bi bi-arrow-repeat"></i> <%= t['bot.dm.guild_cleanup.continue_errors'] || 'Continue on errors' %></span></label></div><div class="dm-checkbox-card"><label><input type="checkbox" id="guildSkipClosed" checked><span><i class="bi bi-door-closed"></i> <%= t['bot.dm.guild_cleanup.skip_closed'] || 'Skip unavailable users' %></span></label></div><div class="dm-checkbox-card"><label><input type="checkbox" id="guildStoreDiscovered" checked><span><i class="bi bi-save"></i> <%= t['bot.dm.guild_cleanup.store_discovered'] || 'Save discovered messages' %></span></label></div><div class="dm-checkbox-card"><label><input type="checkbox" id="guildDryRun"><span><i class="bi bi-eye"></i> <%= t['bot.dm.guild_cleanup.dry_run'] || 'Dry Run (preview only)' %></span></label></div></div></div></div>
+                <div class="dm-action-button"><button class="btn btn-primary btn-block" id="guildCleanupBtn"><i class="bi bi-play"></i> <%= t['bot.dm.guild_cleanup.start'] || 'Start Cleanup' %></button></div>
+                <div class="dm-progress-panel" id="guildProgressPanel">
+                  <div class="dm-current-user" id="guildCurrentUser"><div class="dm-current-user-avatar" id="guildCurrentAvatar"><img src="https://cdn.discordapp.com/embed/avatars/0.png" alt="User" /></div><div class="dm-current-user-info"><div class="dm-current-user-name" id="guildCurrentUsername">—</div><div class="dm-current-user-id" id="guildCurrentDiscordId">—</div><div class="dm-current-user-status"><%= t['bot.dm.guild_cleanup.processing'] || 'Processing bot messages...' %></div></div></div>
+                  <div class="dm-progress-ring-wrap">
+                    <div class="dm-progress-ring">
+                      <svg viewBox="0 0 80 80"><defs><linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="var(--accent-blurple)" /><stop offset="100%" stop-color="var(--accent-cyan)" /></linearGradient></defs><circle class="bg" cx="40" cy="40" r="36" /><circle class="progress" cx="40" cy="40" r="36" id="ringProgress" /></svg>
+                      <div class="center-text"><span id="ringPercent">0%</span><span class="sub"><%= t['bot.dm.processed'] || 'Users' %></span></div>
+                    </div>
+                    <div style="flex:1;">
+                      <div class="dm-progress-header"><span><i class="bi bi-clock-history"></i> <%= t['bot.dm.progress'] || 'Progress' %></span><span class="dm-progress-percent" id="guildProgressPercent">0%</span></div>
+                      <div class="dm-progress-bar"><div class="dm-progress-fill" id="guildProgressFill"></div></div>
+                      <div style="display:flex; justify-content:space-between; font-size:0.7rem; color:var(--text-muted); margin-top:4px;"><span id="guildProcessedLabel"><%= t['bot.dm.processed'] || 'Users' %>: <span id="guildProcessed">0 / 0</span></span><span><%= t['bot.dm.eta'] || 'ETA' %>: <span id="guildEta">—</span></span></div>
+                    </div>
+                  </div>
+                  <div class="dm-progress-stats" id="guildProgressStats"><div class="dm-stat"><span class="dm-stat-label"><i class="bi bi-trash"></i> <%= t['bot.dm.deleted'] || 'Deleted' %></span><span class="dm-stat-value" id="guildDeleted">0</span></div><div class="dm-stat"><span class="dm-stat-label"><i class="bi bi-skip-forward"></i> <%= t['bot.dm.skipped'] || 'Skipped' %></span><span class="dm-stat-value" id="guildSkipped">0</span></div><div class="dm-stat"><span class="dm-stat-label"><i class="bi bi-x-circle"></i> <%= t['bot.dm.failed'] || 'Failed' %></span><span class="dm-stat-value" id="guildFailed">0</span></div></div>
+                  <div class="dm-timeline" id="guildActivityLog"></div>
+                  <div class="dm-progress-actions"><button class="btn btn-danger btn-sm" id="guildCancelBtn" style="display:none;"><i class="bi bi-x-circle"></i> <%= t['bot.dm.cancel'] || 'Cancel' %></button><button class="btn btn-ghost btn-sm" id="guildCompleteOk" style="display:none;"><%= t['bot.dm.ok'] || 'OK' %></button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- COMMANDS PANEL -->
+          <div class="bot-panel" id="panel-commands">
+            <div class="dm-card">
+              <div class="dm-card-header"><h3><i class="bi bi-terminal"></i> <%= t['bot.commands.title'] || 'Slash Commands' %></h3><p class="dm-card-subtitle"><%= t['bot.commands.subtitle'] || 'Enable or disable bot commands' %></p></div>
+              <div class="commands-search"><input type="text" id="commandSearch" placeholder="🔍 <%= t['bot.commands.search'] || 'Search commands...' %>" /><span class="text-muted" style="font-size:0.8rem;" id="commandCount"><%= t['bot.commands.count'] || '0 commands' %></span></div>
+              <div class="commands-grid" id="commandsGrid"></div>
+            </div>
+          </div>
+
+          <!-- ─── API EXPLORER PANEL ─── -->
+          <div class="bot-panel" id="panel-api">
+            <div class="dm-card">
+              <div class="dm-card-header"><h3><i class="bi bi-code-square"></i> <%= t['bot.api.title'] || 'API Explorer' %></h3><p class="dm-card-subtitle"><%= t['bot.api.subtitle'] || 'Browse all available API endpoints' %></p></div>
+              <div class="api-summary" id="apiSummary">
+                <div class="api-stat"><span class="label"><%= t['bot.api.total'] || 'Total' %></span><span class="value" id="apiTotal">0</span></div>
+                <div class="api-stat"><span class="label">GET</span><span class="value" id="apiGet">0</span></div>
+                <div class="api-stat"><span class="label">POST</span><span class="value" id="apiPost">0</span></div>
+                <div class="api-stat"><span class="label">PUT</span><span class="value" id="apiPut">0</span></div>
+                <div class="api-stat"><span class="label">PATCH</span><span class="value" id="apiPatch">0</span></div>
+                <div class="api-stat"><span class="label">DELETE</span><span class="value" id="apiDelete">0</span></div>
+                <div class="api-stat"><span class="label"><%= t['bot.api.protected'] || 'Protected' %></span><span class="value" id="apiProtected">0</span></div>
+                <div class="api-stat"><span class="label"><%= t['bot.api.public'] || 'Public' %></span><span class="value" id="apiPublic">0</span></div>
+              </div>
+              <div class="api-toolbar" id="apiToolbar">
+                <div class="api-search"><i class="bi bi-search"></i><input type="text" id="apiSearch" placeholder="<%= t['bot.api.search'] || 'Search endpoints...' %>" /></div>
+                <div class="api-filters">
+                  <button class="filter-toggle" id="filterToggle"><i class="bi bi-funnel"></i> Filters</button>
+                  <div class="filter-group" id="filterGroup">
+                    <select id="apiMethodFilter"><option value="all"><%= t['bot.api.all_methods'] || 'All Methods' %></option></select>
+                    <select id="apiFolderFilter"><option value="all"><%= t['bot.api.all_folders'] || 'All Folders' %></option></select>
+                    <select id="apiAuthFilter"><option value="all"><%= t['bot.api.all_auth'] || 'All' %></option><option value="protected"><%= t['bot.api.protected'] || 'Protected' %></option><option value="public"><%= t['bot.api.public'] || 'Public' %></option></select>
+                    <select id="apiSort"><option value="folder"><%= t['bot.api.sort_folder'] || 'Sort by Folder' %></option><option value="path"><%= t['bot.api.sort_path'] || 'Sort by Path' %></option><option value="method"><%= t['bot.api.sort_method'] || 'Sort by Method' %></option></select>
+                  </div>
+                </div>
+                <div class="api-actions">
+                  <button class="btn btn-ghost btn-sm" id="apiRefreshBtn"><i class="bi bi-arrow-clockwise"></i> <%= t['bot.api.refresh'] || 'Refresh' %></button>
+                  <button class="btn btn-ghost btn-sm" id="apiExportJson"><i class="bi bi-file-earmark-code"></i> JSON</button>
+                  <button class="btn btn-ghost btn-sm" id="apiExportCsv"><i class="bi bi-file-earmark-spreadsheet"></i> CSV</button>
+                </div>
+              </div>
+              <div class="api-list" id="apiList">
+                <div class="api-skeleton" id="apiSkeleton">
+                  <div class="skeleton-card"><div class="skeleton-line"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>
+                  <div class="skeleton-card"><div class="skeleton-line"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>
+                  <div class="skeleton-card"><div class="skeleton-line"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>
+                </div>
+                <div id="apiResults"></div>
+                <div id="apiEmpty" style="display:none;">
+                  <div class="api-empty-state">
+                    <i class="bi bi-search"></i>
+                    <h4><%= t['bot.api.no_routes'] || 'No endpoints found' %></h4>
+                    <p><%= t['bot.api.no_routes_desc'] || 'Try adjusting your filters or search terms.' %></p>
+                    <button class="btn btn-ghost btn-sm" id="clearFiltersBtn"><i class="bi bi-x-circle"></i> <%= t['bot.api.clear_filters'] || 'Clear Filters' %></button>
+                  </div>
+                </div>
+                <div id="apiError" style="display:none;">
+                  <div class="api-error-state">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    <h4><%= t['bot.api.load_error'] || 'Unable to load routes' %></h4>
+                    <p><%= t['bot.api.load_error_desc'] || 'There was a problem fetching the API list.' %></p>
+                    <button class="btn btn-primary btn-sm" id="apiRetryBtn"><i class="bi bi-arrow-clockwise"></i> <%= t['bot.api.retry'] || 'Retry' %></button>
+                  </div>
+                </div>
+              </div>
+              <button class="api-floating-refresh" id="apiFloatingRefresh" title="<%= t['bot.api.refresh'] || 'Refresh' %>"><i class="bi bi-arrow-clockwise"></i></button>
+            </div>
+          </div>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ── Completion Modal ── -->
+  <div class="dm-completion-modal-overlay" id="completionModal">
+    <div class="dm-completion-modal">
+      <div class="icon"><i class="bi bi-check-circle-fill"></i></div>
+      <h2><%= t['bot.dm.guild_cleanup.completed'] || 'Cleanup Completed' %></h2>
+      <p class="sub" id="modalSub"><%= t['bot.dm.guild_cleanup.success'] || 'All messages processed successfully.' %></p>
+      <div class="stats-grid">
+        <div class="stat-item"><div class="label"><%= t['bot.dm.processed'] || 'Users' %></div><div class="value" id="modalProcessed">0</div></div>
+        <div class="stat-item"><div class="label"><%= t['bot.dm.deleted'] || 'Deleted' %></div><div class="value" id="modalDeleted">0</div></div>
+        <div class="stat-item"><div class="label"><%= t['bot.dm.skipped'] || 'Skipped' %></div><div class="value" id="modalSkipped">0</div></div>
+        <div class="stat-item"><div class="label"><%= t['bot.dm.failed'] || 'Failed' %></div><div class="value" id="modalFailed">0</div></div>
+        <div class="stat-item" style="grid-column: span 2;"><div class="label"><%= t['bot.dm.duration'] || 'Duration' %></div><div class="value" id="modalDuration">0s</div></div>
+      </div>
+      <div class="actions"><button class="btn btn-ghost" id="modalViewLog"><i class="bi bi-eye"></i> <%= t['bot.dm.view_log'] || 'View Log' %></button><button class="btn btn-primary" id="modalDone"><i class="bi bi-check"></i> <%= t['bot.dm.done'] || 'Done' %></button></div>
+    </div>
+  </div>
+
+  <!-- ─── API DETAILS DRAWER ─── -->
+  <div class="api-drawer-overlay" id="apiDrawerOverlay">
+    <div class="api-drawer" id="apiDrawer">
+      <div class="api-drawer-header">
+        <h4 id="drawerTitle">Endpoint Details</h4>
+        <button class="close-btn" id="drawerClose"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="api-drawer-body" id="drawerBody">
+        <!-- filled by JS -->
+      </div>
+    </div>
+  </div>
+
+  <%- include('partials/scripts') %>
+
+  <script>
+    (function() {
+      // ============================================================
+      // TABS – with persistence
+      // ============================================================
+      document.querySelectorAll('.bot-tab').forEach(tab => {
+        tab.addEventListener('click', function() {
+          document.querySelectorAll('.bot-tab').forEach(t => t.classList.remove('active'));
+          document.querySelectorAll('.bot-panel').forEach(p => p.classList.remove('active'));
+          this.classList.add('active');
+          document.getElementById('panel-' + this.dataset.panel).classList.add('active');
+          localStorage.setItem('botActiveTab', this.dataset.panel);
+        });
+      });
+
+      const savedTab = localStorage.getItem('botActiveTab');
+      if (savedTab) {
+        const tab = document.querySelector(`.bot-tab[data-panel="${savedTab}"]`);
+        if (tab) tab.click();
+      }
+
+      // ── Keyboard shortcuts ──
+      document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.key === 'r') {
+          const apiPanel = document.getElementById('panel-api');
+          if (apiPanel && apiPanel.classList.contains('active')) {
+            e.preventDefault();
+            const refreshBtn = document.getElementById('apiRefreshBtn');
+            if (refreshBtn) refreshBtn.click();
+          }
+        }
+        if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          const apiPanel = document.getElementById('panel-api');
+          if (apiPanel && apiPanel.classList.contains('active')) {
+            e.preventDefault();
+            const searchInput = document.getElementById('apiSearch');
+            if (searchInput) searchInput.focus();
+          }
+        }
+        if (e.key === 'Escape') {
+          const searchInput = document.getElementById('apiSearch');
+          if (searchInput && document.activeElement === searchInput) {
+            searchInput.value = '';
+            searchInput.blur();
+            const event = new Event('input', { bubbles: true });
+            searchInput.dispatchEvent(event);
+          }
+        }
+      });
+
+      // ============================================================
+      // COMMANDS – Load, Search, Toggle
+      // ============================================================
+      const commandsGrid = document.getElementById('commandsGrid');
+      const commandSearch = document.getElementById('commandSearch');
+      const commandCount = document.getElementById('commandCount');
+      const csrfToken = window.__CSRF_TOKEN__ || '';
+      let allCommands = [];
+
+      async function loadCommands() {
+        try {
+          const res = await fetch('/api/commands', { headers: { 'x-csrf-token': csrfToken } });
+          if (!res.ok) throw new Error('Failed to load commands');
+          allCommands = await res.json();
+          renderCommands(allCommands);
+        } catch (err) {
+          console.error('[Commands] Load error:', err);
+          commandsGrid.innerHTML = '<p class="text-muted">Failed to load commands.</p>';
+        }
+      }
+
+      function renderCommands(commands) {
+        if (!commands || commands.length === 0) {
+          commandsGrid.innerHTML = '<p class="text-muted">No commands found.</p>';
+          commandCount.textContent = '0 commands';
+          return;
+        }
+        commandsGrid.innerHTML = commands.map(cmd => `
+          <div class="command-card" data-command="${cmd.name}">
+            <div class="command-info"><div class="command-name">/${cmd.name}</div><div class="command-desc">${cmd.description || 'No description'}</div></div>
+            <div class="command-toggle">
+              <span class="toggle-status ${cmd.enabled ? 'on' : 'off'}">${cmd.enabled ? '🟢 Enabled' : '🔴 Disabled'}</span>
+              <span class="toggle-feedback" id="feedback-${cmd.name}">Saved ✓</span>
+              <div class="toggle-switch ${cmd.enabled ? 'active' : ''}" data-command="${cmd.name}" data-enabled="${cmd.enabled}"><div class="toggle-knob"></div></div>
+            </div>
+          </div>
+        `).join('');
+        commandCount.textContent = commands.length + ' commands';
+
+        document.querySelectorAll('.toggle-switch').forEach(el => {
+          el.addEventListener('click', async function(e) {
+            e.stopPropagation();
+            const command = this.dataset.command;
+            const current = this.dataset.enabled === 'true';
+            const newState = !current;
+            const card = this.closest('.command-card');
+            const statusEl = card.querySelector('.toggle-status');
+            const feedbackEl = document.getElementById('feedback-' + command);
+
+            this.dataset.enabled = newState ? 'true' : 'false';
+            this.classList.toggle('active', newState);
+            if (statusEl) {
+              statusEl.textContent = newState ? '🟢 Enabled' : '🔴 Disabled';
+              statusEl.className = 'toggle-status ' + (newState ? 'on' : 'off');
+            }
+            this.classList.add('glow');
+            setTimeout(() => this.classList.remove('glow'), 400);
+
+            try {
+              const res = await fetch('/api/commands/toggle', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+                body: JSON.stringify({ command, enabled: newState })
+              });
+              if (!res.ok) {
+                this.dataset.enabled = current ? 'true' : 'false';
+                this.classList.toggle('active', current);
+                if (statusEl) {
+                  statusEl.textContent = current ? '🟢 Enabled' : '🔴 Disabled';
+                  statusEl.className = 'toggle-status ' + (current ? 'on' : 'off');
+                }
+                const err = await res.json();
+                window.showToast('error', 'Failed to toggle: ' + (err.error || 'Unknown error'));
+                if (feedbackEl) feedbackEl.classList.remove('show');
+              } else {
+                if (feedbackEl) feedbackEl.classList.add('show');
+                setTimeout(() => { if (feedbackEl) feedbackEl.classList.remove('show'); }, 1500);
+                window.showToast('success', `Command ${command} ${newState ? 'enabled' : 'disabled'}`);
+              }
+            } catch (err) {
+              this.dataset.enabled = current ? 'true' : 'false';
+              this.classList.toggle('active', current);
+              if (statusEl) {
+                statusEl.textContent = current ? '🟢 Enabled' : '🔴 Disabled';
+                statusEl.className = 'toggle-status ' + (current ? 'on' : 'off');
+              }
+              window.showToast('error', 'Network error');
+              if (feedbackEl) feedbackEl.classList.remove('show');
+            }
+          });
+        });
+
+        applySearch();
+      }
+
+      function applySearch() {
+        const query = commandSearch.value.trim().toLowerCase();
+        const cards = commandsGrid.querySelectorAll('.command-card');
+        let visible = 0;
+        cards.forEach(card => {
+          const name = card.dataset.command.toLowerCase();
+          const desc = card.querySelector('.command-desc')?.textContent?.toLowerCase() || '';
+          const match = name.includes(query) || desc.includes(query);
+          card.classList.toggle('hidden', !match);
+          if (match) visible++;
+        });
+        commandCount.textContent = visible + ' commands';
+      }
+
+      commandSearch.addEventListener('input', applySearch);
+      loadCommands();
+      window.commands = { loadCommands, applySearch };
+
+      // ============================================================
+      // DM MANAGER LOGIC (Guild Cleanup, Delete, etc.)
+      // ============================================================
+      // All existing DM code remains unchanged – included below.
+      // [The full DM logic is exactly as in the previous file.]
+      // We'll keep it here for completeness.
+      // ============================================================
+      const deleteMessageIds = document.getElementById('deleteMessageIds');
+      const deleteRecordIds = document.getElementById('deleteRecordIds');
+      const deleteStoreDiscovered = document.getElementById('deleteStoreDiscovered');
+      const dmDeleteBtn = document.getElementById('dmDeleteBtn');
+      const dmDeleteProgressPanel = document.getElementById('dmDeleteProgressPanel');
+      const dmDeleteProgressFill = document.getElementById('dmDeleteProgressFill');
+      const deleteTotal = document.getElementById('deleteTotal');
+      const deleteDeleted = document.getElementById('deleteDeleted');
+      const deleteFailed = document.getElementById('deleteFailed');
+      const dmDeleteActivityLog = document.getElementById('dmDeleteActivityLog');
+      const dmDeleteCompleteOk = document.getElementById('dmDeleteCompleteOk');
+      const deleteProgressPercent = document.getElementById('deleteProgressPercent');
+
+      const previewStoredBtn = document.getElementById('previewStoredBtn');
+      const storedPreview = document.getElementById('storedPreview');
+      const storedPreviewContent = document.getElementById('storedPreviewContent');
+      const storedPreviewRecipient = document.getElementById('storedPreviewRecipient');
+
+      const guildMemberDropdown = document.getElementById('guildMemberDropdown');
+      const memberPreview = document.getElementById('memberPreview');
+      const previewAvatar = document.getElementById('previewAvatar');
+      const previewName = document.getElementById('previewName');
+      const previewDiscordId = document.getElementById('previewDiscordId');
+      const previewMsgCount = document.getElementById('previewMsgCount');
+      const previewLastDm = document.getElementById('previewLastDm');
+
+      const scanLimitDropdown = document.getElementById('scanLimitDropdown');
+      const guildLimitDropdown = document.getElementById('guildLimitDropdown');
+      const guildDelayDropdown = document.getElementById('guildDelayDropdown');
+      const guildContinueErrors = document.getElementById('guildContinueErrors');
+      const guildSkipClosed = document.getElementById('guildSkipClosed');
+      const guildStoreDiscovered = document.getElementById('guildStoreDiscovered');
+      const guildDryRun = document.getElementById('guildDryRun');
+      const guildCleanupBtn = document.getElementById('guildCleanupBtn');
+      const guildProgressPanel = document.getElementById('guildProgressPanel');
+      const guildProgressFill = document.getElementById('guildProgressFill');
+      const guildProcessed = document.getElementById('guildProcessed');
+      const guildProcessedLabel = document.getElementById('guildProcessedLabel');
+      const guildDeleted = document.getElementById('guildDeleted');
+      const guildSkipped = document.getElementById('guildSkipped');
+      const guildFailed = document.getElementById('guildFailed');
+      const guildEta = document.getElementById('guildEta');
+      const guildActivityLog = document.getElementById('guildActivityLog');
+      const guildCancelBtn = document.getElementById('guildCancelBtn');
+      const guildCompleteOk = document.getElementById('guildCompleteOk');
+      const guildProgressPercent = document.getElementById('guildProgressPercent');
+
+      const dashMembers = document.getElementById('dashMembers');
+      const dashDeleted = document.getElementById('dashDeleted');
+      const dashSkipped = document.getElementById('dashSkipped');
+      const dashFailed = document.getElementById('dashFailed');
+      const guildCurrentUser = document.getElementById('guildCurrentUser');
+      const guildCurrentUsername = document.getElementById('guildCurrentUsername');
+      const guildCurrentDiscordId = document.getElementById('guildCurrentDiscordId');
+      const guildCurrentAvatar = document.querySelector('#guildCurrentAvatar img');
+      const ringProgress = document.getElementById('ringProgress');
+      const ringPercent = document.getElementById('ringPercent');
+
+      const completionModal = document.getElementById('completionModal');
+      const modalProcessed = document.getElementById('modalProcessed');
+      const modalDeleted = document.getElementById('modalDeleted');
+      const modalSkipped = document.getElementById('modalSkipped');
+      const modalFailed = document.getElementById('modalFailed');
+      const modalDuration = document.getElementById('modalDuration');
+      const modalViewLog = document.getElementById('modalViewLog');
+      const modalDone = document.getElementById('modalDone');
+
+      const advancedToggle = document.getElementById('advancedToggle');
+      const advancedBody = document.getElementById('advancedBody');
+      const advancedIcon = document.getElementById('advancedIcon');
+
+      const csrfTokenDM = window.__CSRF_TOKEN__ || '';
+      const formatTime = window.formatTime || function(d) { return d.toLocaleTimeString(); };
+
+      let guildMembers = [];
+      let selectedMember = null;
+      let currentJobId = null;
+      let cleanupRunning = false;
+      let startTime = 0;
+      let etaInterval = null;
+      let currentUserTransitionTimeout = null;
+
+      const socket = io();
+
+      function animateNumber(el, target, duration = 400) {
+        if (!el) return;
+        const start = parseInt(el.textContent.replace(/,/g, '')) || 0;
+        const diff = target - start;
+        if (diff === 0) return;
+        const steps = 20;
+        const stepTime = duration / steps;
+        let current = start;
+        let i = 0;
+        const timer = setInterval(() => {
+          i++;
+          current += diff / steps;
+          if (i >= steps) { current = target; clearInterval(timer); }
+          el.textContent = Math.round(current);
+        }, stepTime);
+      }
+
+      function updateRing(percent, processed, total) {
+        const circumference = 226.19;
+        const offset = circumference - (percent / 100) * circumference;
+        ringProgress.style.strokeDashoffset = offset;
+        ringPercent.textContent = Math.round(percent) + '%';
+      }
+
+      function showConfetti() {
+        const container = document.createElement('div');
+        container.className = 'confetti-container';
+        const colors = ['#5865f2', '#ff5fae', '#4fd1ff', '#57e39a', '#ffb454', '#ff6b6b'];
+        for (let i = 0; i < 60; i++) {
+          const piece = document.createElement('div');
+          piece.className = 'confetti-piece';
+          piece.style.left = Math.random() * 100 + '%';
+          piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+          piece.style.width = (Math.random() * 8 + 4) + 'px';
+          piece.style.height = (Math.random() * 8 + 4) + 'px';
+          piece.style.animationDuration = (Math.random() * 2 + 2) + 's';
+          piece.style.animationDelay = (Math.random() * 1.5) + 's';
+          container.appendChild(piece);
+        }
+        document.body.appendChild(container);
+        setTimeout(() => container.remove(), 5000);
+      }
+
+      function updateCurrentUser(username, discordId, avatar) {
+        if (!username) { guildCurrentUser.style.display = 'none'; return; }
+        guildCurrentUser.classList.remove('fade-in');
+        guildCurrentUser.classList.add('fade-out');
+        clearTimeout(currentUserTransitionTimeout);
+        currentUserTransitionTimeout = setTimeout(() => {
+          guildCurrentUsername.textContent = username;
+          guildCurrentDiscordId.textContent = discordId || '—';
+          if (guildCurrentAvatar && avatar) guildCurrentAvatar.src = avatar;
+          guildCurrentUser.style.display = 'flex';
+          guildCurrentUser.classList.remove('fade-out');
+          guildCurrentUser.classList.add('fade-in');
+        }, 300);
+      }
+
+      function setLoading(btn, text) {
+        if (!btn) return function(){};
+        const original = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner-border-sm"></span> ${text}`;
+        return function restore() { btn.disabled = false; btn.innerHTML = original; };
+      }
+
+      function showToast(type, title, message) {
+        if (window.showToast) window.showToast(type, title, message);
+        else alert(title + (message ? ': ' + message : ''));
+      }
+
+      // ── Load guild members ──
+      async function loadGuildMembers() {
+        try {
+          const res = await fetch('/api/warboard/guild-members', { headers: { 'x-csrf-token': csrfTokenDM } });
+          if (res.ok) {
+            const data = await res.json();
+            guildMembers = data;
+            dashMembers.textContent = data.length || '—';
+            populateGuildMemberDropdown();
+            populateDropdowns();
+          }
+        } catch (e) { console.warn('Failed to load guild members:', e); }
+      }
+
+      function populateGuildMemberDropdown() {
+        if (!guildMemberDropdown) return;
+        if (typeof HyperCity === 'undefined' || !HyperCity.Dropdown) {
+          console.warn('HyperCity.Dropdown not available');
+          return;
+        }
+        const items = guildMembers.map(p => ({
+          value: p.discordId,
+          label: p.globalName || p.username,
+          avatar: p.avatar,
+          data: p,
+          searchFields: [p.username, p.globalName, p.discordId].filter(Boolean)
+        }));
+        items.unshift({ value: '', label: 'Select a guild member...', avatar: null, data: null });
+        HyperCity.Dropdown({
+          id: 'guildMemberDropdown',
+          placeholder: 'Search guild members...',
+          emptyText: 'No members found',
+          items: items,
+          searchable: true,
+          onSelect: function(value, data) {
+            if (value && data) {
+              selectedMember = data;
+              updateMemberPreview(data);
+            } else { selectedMember = null; memberPreview.classList.remove('visible'); }
+          }
+        });
+      }
+
+      function updateMemberPreview(member) {
+        if (!member) { memberPreview.classList.remove('visible'); return; }
+        previewAvatar.src = member.avatar || 'https://cdn.discordapp.com/embed/avatars/0.png';
+        previewName.textContent = member.globalName || member.username;
+        previewDiscordId.textContent = member.discordId;
+        previewMsgCount.textContent = '?';
+        previewLastDm.textContent = 'Unknown';
+        memberPreview.classList.add('visible');
+      }
+
+      function populateDropdowns() {
+        if (typeof HyperCity === 'undefined' || !HyperCity.Dropdown) return;
+        const scanOptions = [50, 100, 500].map(v => ({ value: v, label: v + ' messages' }));
+        HyperCity.Dropdown({
+          id: 'scanLimitDropdown',
+          placeholder: 'Select limit',
+          items: scanOptions,
+          searchable: false,
+          onSelect: function(value) { window.scanLimitValue = value || 100; }
+        });
+        window.scanLimitValue = 100;
+
+        const limitOptions = [50, 100, 500].map(v => ({ value: v, label: v + ' messages' }));
+        HyperCity.Dropdown({
+          id: 'guildLimitDropdown',
+          placeholder: 'Select limit',
+          items: limitOptions,
+          searchable: false,
+          onSelect: function(value) { window.guildLimitValue = value || 100; }
+        });
+        window.guildLimitValue = 100;
+
+        const delayOptions = [200, 500, 1000, 2000].map(v => ({ value: v, label: v + ' ms' }));
+        HyperCity.Dropdown({
+          id: 'guildDelayDropdown',
+          placeholder: 'Select delay',
+          items: delayOptions,
+          searchable: false,
+          onSelect: function(value) { window.guildDelayValue = value || 500; }
+        });
+        window.guildDelayValue = 500;
+      }
+
+      // ── Segmented Control ──
+      document.querySelectorAll('.seg-option').forEach(opt => {
+        opt.addEventListener('click', function(e) {
+          const container = this.closest('.dm-segmented-control');
+          container.querySelectorAll('.seg-option').forEach(o => o.classList.remove('active'));
+          this.classList.add('active');
+          this.querySelector('input[type="radio"]').checked = true;
+          const radio = this.querySelector('input[type="radio"]');
+          radio.dispatchEvent(new Event('change'));
+        });
+      });
+
+      document.querySelectorAll('input[name="deleteMode"]').forEach(radio => {
+        radio.addEventListener('change', function() {
+          const mode = this.value;
+          document.getElementById('deleteStoredMode').style.display = mode === 'stored' ? 'block' : 'none';
+          document.getElementById('deleteFetchMode').style.display = mode === 'fetch' ? 'block' : 'none';
+          storedPreview.style.display = 'none';
+        });
+      });
+
+      // ── Advanced collapsible ──
+      let advancedOpen = false;
+      advancedToggle.addEventListener('click', function() {
+        advancedOpen = !advancedOpen;
+        advancedBody.classList.toggle('open', advancedOpen);
+        advancedIcon.className = advancedOpen ? 'bi bi-chevron-up' : 'bi bi-chevron-down';
+      });
+
+      // ── Preview stored ──
+      previewStoredBtn.addEventListener('click', async function() {
+        const msgIds = deleteMessageIds.value.split(',').map(s => s.trim()).filter(Boolean);
+        const recIds = deleteRecordIds.value.split(',').map(s => s.trim()).filter(Boolean);
+        if (msgIds.length === 0 && recIds.length === 0) {
+          showToast('warning', 'Enter at least one message ID or record ID');
+          return;
+        }
+        const payload = {};
+        if (msgIds.length > 0) payload.discordMessageIds = msgIds;
+        if (recIds.length > 0) payload.ids = recIds.map(Number);
+
+        const restore = setLoading(previewStoredBtn, 'Loading');
+        try {
+          const res = await fetch('/api/warboard/dm-preview-stored', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfTokenDM },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (res.ok) {
+            if (data.messages && data.messages.length > 0) {
+              let html = data.messages.map(m => `
+                <div class="dm-preview-message">
+                  <div class="dm-preview-user">
+                    <img src="${m.avatar || 'https://cdn.discordapp.com/embed/avatars/0.png'}" class="dm-preview-avatar" />
+                    <span class="dm-preview-username">${m.username || 'Unknown'}</span>
+                    <span class="dm-preview-userid">${m.discord_user_id}</span>
+                  </div>
+                  <div class="dm-preview-text">${m.message_content || '(empty)'}</div>
+                  <div class="dm-preview-meta">${m.sent_at ? formatTime(new Date(m.sent_at)) : ''}</div>
+                </div>
+              `).join('');
+              storedPreviewContent.innerHTML = html;
+              storedPreviewRecipient.textContent = data.messages.length + ' message(s)';
+              storedPreview.style.display = 'block';
+            } else {
+              storedPreviewContent.innerHTML = '<div class="dm-preview-empty">No messages found.</div>';
+              storedPreviewRecipient.textContent = '0';
+              storedPreview.style.display = 'block';
+            }
+          } else {
+            showToast('error', data.error || 'Failed to preview');
+          }
+        } catch (err) {
+          showToast('error', 'Network error');
+        } finally { restore(); }
+      });
+
+      // ── Delete button ──
+      dmDeleteBtn.addEventListener('click', async function() {
+        const mode = document.querySelector('input[name="deleteMode"]:checked').value;
+        let payload = {};
+
+        if (mode === 'stored') {
+          const msgIds = deleteMessageIds.value.split(',').map(s => s.trim()).filter(Boolean);
+          const recIds = deleteRecordIds.value.split(',').map(s => s.trim()).filter(Boolean);
+          if (msgIds.length === 0 && recIds.length === 0) {
+            showToast('warning', 'Enter at least one message ID or record ID');
+            return;
+          }
+          if (msgIds.length > 0) payload.discordMessageIds = msgIds;
+          if (recIds.length > 0) payload.ids = recIds.map(Number);
+        } else {
+          if (!selectedMember) { showToast('warning', 'Select a guild member'); return; }
+          payload.discordUserId = selectedMember.discordId;
+          payload.limit = window.scanLimitValue || 100;
+          payload.storeDiscovered = deleteStoreDiscovered.checked;
+        }
+
+        const confirmMsg = mode === 'stored' ? 'Delete ' + (payload.ids?.length || payload.discordMessageIds?.length || 0) + ' message(s)' : 'Fetch & delete messages for ' + (selectedMember ? selectedMember.globalName || selectedMember.username : 'user');
+        if (!confirm(confirmMsg)) return;
+
+        const restoreBtn = setLoading(dmDeleteBtn, 'Deleting...');
+        dmDeleteProgressPanel.classList.add('visible');
+        dmDeleteProgressFill.style.width = '0%';
+        deleteTotal.textContent = '0';
+        deleteDeleted.textContent = '0';
+        deleteFailed.textContent = '0';
+        deleteProgressPercent.textContent = '0%';
+        dmDeleteActivityLog.innerHTML = '';
+        dmDeleteCompleteOk.style.display = 'none';
+
+        const endpoint = mode === 'stored' ? '/api/warboard/dm-delete' : '/api/warboard/dm-fetch-delete';
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfTokenDM },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (res.ok) {
+            const total = data.total || data.totalBotMessages || 0;
+            const deleted = data.succeeded || data.deleted || 0;
+            const failed = data.failed || 0;
+            deleteTotal.textContent = total;
+            deleteDeleted.textContent = deleted;
+            deleteFailed.textContent = failed;
+            deleteProgressPercent.textContent = '100%';
+            dmDeleteProgressFill.style.width = '100%';
+            if (data.results) {
+              data.results.forEach(r => {
+                const entry = document.createElement('div');
+                entry.className = 'dm-log-entry';
+                const status = r.success ? 'dm-log-ok' : 'dm-log-fail';
+                entry.innerHTML = `<span class="dm-log-time">${formatTime(new Date())}</span> <span class="${status}">${r.success ? '✔' : '✖'}</span> ${r.id || r.messageId || ''} ${r.success ? '✓' : r.error || ''}`;
+                dmDeleteActivityLog.appendChild(entry);
+              });
+            }
+            showToast('success', 'Deleted ' + deleted + ' messages (' + failed + ' failed)');
+          } else {
+            showToast('error', data.error || 'Delete failed');
+          }
+        } catch (err) {
+          showToast('error', 'Network error: ' + err.message);
+        } finally {
+          restoreBtn();
+          dmDeleteCompleteOk.style.display = 'inline-block';
+        }
+        dmDeleteCompleteOk.onclick = function() {
+          dmDeleteProgressPanel.classList.remove('visible');
+          dmDeleteCompleteOk.style.display = 'none';
+        };
+      });
+
+      // ── Socket events ──
+      socket.on('guildCleanupProgress', (data) => {
+        if (data.jobId !== currentJobId) return;
+        const percent = data.percent || 0;
+        guildProgressFill.style.width = percent + '%';
+        guildProgressPercent.textContent = Math.round(percent) + '%';
+        guildProcessed.textContent = data.processed + ' / ' + data.total;
+        guildProcessedLabel.querySelector('span').textContent = data.processed + ' / ' + data.total;
+        guildDeleted.textContent = data.deleted || 0;
+        guildSkipped.textContent = data.skipped || 0;
+        guildFailed.textContent = data.failed || 0;
+        dashDeleted.textContent = data.deleted || 0;
+        dashSkipped.textContent = data.skipped || 0;
+        dashFailed.textContent = data.failed || 0;
+        updateRing(percent, data.processed, data.total);
+        if (data.eta && data.eta !== '—') { guildEta.textContent = data.eta; }
+        else if (data.processed === data.total) { guildEta.textContent = '0s'; }
+        else { guildEta.textContent = '—'; }
+        updateCurrentUser(data.currentUsername, data.currentUser, data.currentAvatar);
+      });
+
+      socket.on('guildCleanupLog', (data) => {
+        if (data.jobId !== currentJobId) return;
+        const timeline = guildActivityLog;
+        const item = document.createElement('div');
+        item.className = 'dm-timeline-item';
+        let iconClass = 'info'; let iconHtml = 'ℹ️';
+        if (data.type === 'skip') { iconClass = 'skip'; iconHtml = '⏭️'; }
+        else if (data.type === 'fail' || data.type === 'error') { iconClass = 'fail'; iconHtml = '❌'; }
+        else if (data.type === 'success') { iconClass = 'success'; iconHtml = '✅'; }
+        else if (data.type === 'no_messages') { iconClass = 'skip'; iconHtml = '⏭️'; }
+        else { iconClass = 'info'; iconHtml = 'ℹ️'; }
+        const time = formatTime(new Date());
+        const username = data.username || 'Unknown';
+        item.innerHTML = `<div class="icon ${iconClass}">${iconHtml}</div><div class="content"><span class="time">${time}</span> <span class="username">${username}</span> <span class="detail">${data.message}</span></div>`;
+        timeline.appendChild(item);
+        timeline.scrollTop = timeline.scrollHeight;
+      });
+
+      socket.on('guildCleanupFinished', (data) => {
+        if (data.jobId !== currentJobId) return;
+        cleanupRunning = false;
+        guildCancelBtn.style.display = 'none';
+        guildCompleteOk.style.display = 'none';
+
+        if (data.status === 'completed') {
+          modalProcessed.textContent = data.summary?.processed || 0;
+          modalDeleted.textContent = data.summary?.deleted || 0;
+          modalSkipped.textContent = data.summary?.skipped || 0;
+          modalFailed.textContent = data.summary?.failed || 0;
+          const duration = data.duration || (Date.now() - startTime) / 1000;
+          const mins = Math.floor(duration / 60);
+          const secs = Math.floor(duration % 60);
+          modalDuration.textContent = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+          document.querySelector('#completionModal .sub').textContent = '✅ ' + (data.summary?.deleted || 0) + ' messages deleted successfully.';
+          showToast('success', 'Cleanup completed', 'Deleted ' + (data.summary?.deleted || 0) + ' messages');
+          showConfetti();
+        } else if (data.status === 'cancelled') {
+          modalProcessed.textContent = '—';
+          modalDeleted.textContent = '—';
+          modalSkipped.textContent = '—';
+          modalFailed.textContent = '—';
+          modalDuration.textContent = '—';
+          document.querySelector('#completionModal .sub').textContent = '⚠️ Cleanup was cancelled.';
+          showToast('warning', 'Cleanup cancelled');
+        } else {
+          modalProcessed.textContent = '—';
+          modalDeleted.textContent = '—';
+          modalSkipped.textContent = '—';
+          modalFailed.textContent = '—';
+          modalDuration.textContent = '—';
+          document.querySelector('#completionModal .sub').textContent = '❌ ' + (data.error || 'Unknown error');
+          showToast('error', 'Cleanup failed', data.error || 'Unknown error');
+        }
+
+        completionModal.classList.add('open');
+        guildCleanupBtn.disabled = false;
+        guildCleanupBtn.innerHTML = '<i class="bi bi-play"></i> Start Cleanup';
+        localStorage.removeItem('guildCleanupJobId');
+        updateCurrentUser(null);
+        if (etaInterval) clearInterval(etaInterval);
+      });
+
+      // ── Guild cleanup start ──
+      guildCleanupBtn.addEventListener('click', async function() {
+        if (cleanupRunning) return;
+        const limit = window.guildLimitValue || 100;
+        const delay = window.guildDelayValue || 500;
+        const continueErrors = guildContinueErrors.checked;
+        const skipClosed = guildSkipClosed.checked;
+        const storeDiscovered = guildStoreDiscovered.checked;
+        const dryRun = guildDryRun.checked;
+
+        const confirmMsg = dryRun ? 'Dry run: preview only (no actual deletion). Continue?' : 'Start guild cleanup for all members?\nDelay: ' + delay + 'ms, Limit: ' + limit + ' messages per user.';
+        if (!confirm(confirmMsg)) return;
+
+        cleanupRunning = true;
+        guildCleanupBtn.disabled = true;
+        guildCleanupBtn.innerHTML = '<span class="spinner-border-sm"></span> Starting...';
+        guildProgressPanel.classList.add('visible');
+        guildProgressFill.style.width = '0%';
+        guildProcessed.textContent = '0 / ?';
+        guildProcessedLabel.querySelector('span').textContent = '0 / ?';
+        guildDeleted.textContent = '0';
+        guildSkipped.textContent = '0';
+        guildFailed.textContent = '0';
+        guildEta.textContent = '—';
+        guildProgressPercent.textContent = '0%';
+        guildActivityLog.innerHTML = '';
+        guildCancelBtn.style.display = 'inline-block';
+        guildCancelBtn.disabled = false;
+        guildCompleteOk.style.display = 'none';
+        updateCurrentUser(null);
+        dashDeleted.textContent = '0';
+        dashSkipped.textContent = '0';
+        dashFailed.textContent = '0';
+        updateRing(0, 0, 0);
+        startTime = Date.now();
+
+        if (etaInterval) clearInterval(etaInterval);
+        let elapsed = 0;
+        etaInterval = setInterval(() => {
+          if (!cleanupRunning) { clearInterval(etaInterval); return; }
+          elapsed = (Date.now() - startTime) / 1000;
+          if (guildEta.textContent === '—' || guildEta.textContent === 'Calculating...') {
+            guildEta.textContent = Math.ceil(elapsed) + 's elapsed';
+          }
+        }, 1000);
+
+        try {
+          const res = await fetch('/api/warboard/dm-delete-guild', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfTokenDM },
+            body: JSON.stringify({ limit, delayMs: delay, skipClosedDMs: skipClosed, storeDiscovered, dryRun, continueOnErrors: continueErrors })
+          });
+          console.log('[Cleanup] Response status:', res.status);
+          const data = await res.json();
+          console.log('[Cleanup] Response data:', data);
+          if (res.ok && data.jobId) {
+            currentJobId = data.jobId;
+            localStorage.setItem('guildCleanupJobId', data.jobId);
+          } else {
+            showToast('error', data.error || 'Failed to start cleanup');
+            cleanupRunning = false;
+            guildCleanupBtn.disabled = false;
+            guildCleanupBtn.innerHTML = '<i class="bi bi-play"></i> Start Cleanup';
+            guildCancelBtn.style.display = 'none';
+            if (etaInterval) clearInterval(etaInterval);
+          }
+        } catch (err) {
+          console.error('[Cleanup] Fetch error:', err);
+          showToast('error', 'Network error: ' + err.message);
+          cleanupRunning = false;
+          guildCleanupBtn.disabled = false;
+          guildCleanupBtn.innerHTML = '<i class="bi bi-play"></i> Start Cleanup';
+          guildCancelBtn.style.display = 'none';
+          if (etaInterval) clearInterval(etaInterval);
+        }
+      });
+
+      // ── Cancel guild cleanup ──
+      guildCancelBtn.addEventListener('click', async function() {
+        if (!currentJobId) return;
+        if (!confirm('Cancel ongoing cleanup?')) return;
+        guildCancelBtn.disabled = true;
+        guildCancelBtn.textContent = 'Cancelling...';
+        try {
+          const res = await fetch('/api/warboard/dm-delete-guild-cancel/' + currentJobId, {
+            method: 'POST',
+            headers: { 'x-csrf-token': csrfTokenDM }
+          });
+          if (res.ok) { showToast('info', 'Cancellation requested'); }
+          else { showToast('error', 'Failed to cancel'); }
+        } catch (err) { showToast('error', 'Network error'); }
+        finally { guildCancelBtn.disabled = false; guildCancelBtn.textContent = 'Cancel'; }
+      });
+
+      // ── Completion modal buttons ──
+      modalViewLog.addEventListener('click', function() {
+        completionModal.classList.remove('open');
+        const target = guildActivityLog;
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        target.style.maxHeight = '350px';
+        target.classList.add('glow');
+        setTimeout(() => { target.classList.remove('glow'); }, 1500);
+        this.innerHTML = '<i class="bi bi-eye-slash"></i> Hide Log';
+      });
+
+      modalDone.addEventListener('click', function() {
+        completionModal.classList.remove('open');
+        guildProgressPanel.classList.remove('visible');
+        guildCleanupBtn.disabled = false;
+        guildCleanupBtn.innerHTML = '<i class="bi bi-play"></i> Start Cleanup';
+        currentJobId = null;
+        cleanupRunning = false;
+        localStorage.removeItem('guildCleanupJobId');
+        updateCurrentUser(null);
+        if (etaInterval) clearInterval(etaInterval);
+      });
+
+      guildCompleteOk.onclick = function() {
+        guildProgressPanel.classList.remove('visible');
+        guildCompleteOk.style.display = 'none';
+        guildCleanupBtn.disabled = false;
+        guildCleanupBtn.innerHTML = '<i class="bi bi-play"></i> Start Cleanup';
+        currentJobId = null;
+        cleanupRunning = false;
+        localStorage.removeItem('guildCleanupJobId');
+        updateCurrentUser(null);
+        if (etaInterval) clearInterval(etaInterval);
+      };
+
+      // ── Init ──
+      loadGuildMembers();
+      document.querySelector('input[name="deleteMode"][value="stored"]').checked = true;
+      document.getElementById('deleteStoredMode').style.display = 'block';
+      document.getElementById('deleteFetchMode').style.display = 'none';
+      advancedBody.classList.remove('open');
+      advancedIcon.className = 'bi bi-chevron-down';
+
+      // ── Check for existing job on page load ──
+      const savedJobId = localStorage.getItem('guildCleanupJobId');
+      if (savedJobId) {
+        fetch('/api/warboard/dm-delete-guild-status/' + savedJobId, { headers: { 'x-csrf-token': csrfTokenDM } })
+          .then(res => res.json())
+          .then(job => {
+            if (job && (job.status === 'running' || job.status === 'pending')) {
+              currentJobId = savedJobId;
+              cleanupRunning = true;
+              guildProgressPanel.classList.add('visible');
+              const percent = job.progress || 0;
+              guildProgressFill.style.width = percent + '%';
+              guildProgressPercent.textContent = Math.round(percent) + '%';
+              guildProcessed.textContent = job.processed + ' / ' + job.total;
+              guildProcessedLabel.querySelector('span').textContent = job.processed + ' / ' + job.total;
+              guildDeleted.textContent = job.deleted || 0;
+              guildSkipped.textContent = job.skipped || 0;
+              guildFailed.textContent = job.failed || 0;
+              guildEta.textContent = job.eta || '—';
+              dashDeleted.textContent = job.deleted || 0;
+              dashSkipped.textContent = job.skipped || 0;
+              dashFailed.textContent = job.failed || 0;
+              updateRing(percent, job.processed, job.total);
+              updateCurrentUser(job.currentUsername, job.currentUser, job.currentAvatar);
+              guildCleanupBtn.disabled = true;
+              guildCleanupBtn.innerHTML = '<span class="spinner-border-sm"></span> Running...';
+              guildCancelBtn.style.display = 'inline-block';
+              startTime = Date.now();
+            } else {
+              localStorage.removeItem('guildCleanupJobId');
+            }
+          }).catch(() => {});
+      }
+
+      // ============================================================
+      // API EXPLORER – enhanced with parameter extraction and dynamic forms
+      // ============================================================
+      (function() {
+        const apiResults = document.getElementById('apiResults');
+        const apiSkeleton = document.getElementById('apiSkeleton');
+        const apiEmpty = document.getElementById('apiEmpty');
+        const apiError = document.getElementById('apiError');
+        const apiSearch = document.getElementById('apiSearch');
+        const apiMethodFilter = document.getElementById('apiMethodFilter');
+        const apiFolderFilter = document.getElementById('apiFolderFilter');
+        const apiAuthFilter = document.getElementById('apiAuthFilter');
+        const apiSort = document.getElementById('apiSort');
+        const apiRefreshBtn = document.getElementById('apiRefreshBtn');
+        const apiExportJson = document.getElementById('apiExportJson');
+        const apiExportCsv = document.getElementById('apiExportCsv');
+        const apiRetryBtn = document.getElementById('apiRetryBtn');
+        const apiFloatingRefresh = document.getElementById('apiFloatingRefresh');
+        const clearFiltersBtn = document.getElementById('clearFiltersBtn');
+        const filterToggle = document.getElementById('filterToggle');
+        const filterGroup = document.getElementById('filterGroup');
+        const drawerOverlay = document.getElementById('apiDrawerOverlay');
+        const drawerBody = document.getElementById('drawerBody');
+        const drawerTitle = document.getElementById('drawerTitle');
+        const drawerClose = document.getElementById('drawerClose');
+
+        const apiTotal = document.getElementById('apiTotal');
+        const apiGet = document.getElementById('apiGet');
+        const apiPost = document.getElementById('apiPost');
+        const apiPut = document.getElementById('apiPut');
+        const apiPatch = document.getElementById('apiPatch');
+        const apiDelete = document.getElementById('apiDelete');
+        const apiProtected = document.getElementById('apiProtected');
+        const apiPublic = document.getElementById('apiPublic');
+
+        let apiData = [];
+        let apiLoaded = false;
+        let filteredData = [];
+        let isLoading = false;
+        let currentRoute = null;
+
+        // ── Utility ──
+        function escapeHtml(text) {
+          if (!text) return '';
+          const div = document.createElement('div');
+          div.textContent = text;
+          return div.innerHTML;
+        }
+
+        function getMethodColor(method) {
+          const colors = {
+            GET: 'method-GET',
+            POST: 'method-POST',
+            PUT: 'method-PUT',
+            PATCH: 'method-PATCH',
+            DELETE: 'method-DELETE',
+            OPTIONS: 'method-OPTIONS'
+          };
+          return colors[method] || 'method-MULTI';
+        }
+
+        function getFullUrl(path) {
+          return window.location.origin + (path || '');
+        }
+
+        async function copyText(text) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            return true;
+          }
+        }
+
+        async function copyWithFeedback(text, btn) {
+          if (!btn) return;
+          const original = btn.innerHTML;
+          btn.innerHTML = '✔';
+          btn.classList.add('copied');
+          await copyText(text);
+          if (window.showToast) window.showToast('success', 'Copied!');
+          else console.log('Copied:', text);
+          setTimeout(() => {
+            btn.innerHTML = original;
+            btn.classList.remove('copied');
+          }, 1200);
+        }
+
+        // ── Extract path parameters from route path ──
+        function extractPathParams(path) {
+          const matches = path.match(/:[^/]+/g) || [];
+          return matches.map(p => p.slice(1));
+        }
+
+        // ── Defaults ──
+        function getParamDefault(param) {
+          const defaults = {
+            id: '1',
+            buildingId: 'citadel',
+            position: '0',
+            userId: '1',
+            discordId: '123456789012345678',
+            sessionId: 'example',
+            roleName: 'Admin',
+            limit: '20',
+            page: '1',
+            search: '',
+            playerType: 'discord',
+            externalPlayerId: '1',
+            username: 'Meet',
+            might: '300000000',
+            lang: 'en',
+            format: 'json',
+          };
+          return defaults[param] || '';
+        }
+
+        // ── Render routes ──
+        function renderRoutes(routes) {
+          if (routes.length === 0) {
+            apiResults.innerHTML = '';
+            apiEmpty.style.display = 'block';
+            apiError.style.display = 'none';
+            return;
+          }
+          apiEmpty.style.display = 'none';
+          apiError.style.display = 'none';
+
+          const groups = {};
+          routes.forEach(route => {
+            const folder = route.folder || 'root';
+            if (!groups[folder]) groups[folder] = [];
+            groups[folder].push(route);
+          });
+
+          let html = '';
+          for (const [folder, items] of Object.entries(groups)) {
+            html += `<div class="api-group"><div class="api-group-header" data-folder="${folder}"><i class="bi bi-chevron-down"></i> ${folder} <span class="badge">${items.length}</span></div><div class="api-group-body">`;
+            items.forEach(route => {
+              const methodBadge = route.method || 'MULTI';
+              const authText = route.authRequired ? '🔒' : '🔓';
+              const authClass = route.authRequired ? 'auth' : 'noauth';
+              const permText = route.permission || '';
+              const middText = route.middleware ? route.middleware.slice(0, 3).join(', ') + (route.middleware.length > 3 ? ' …' : '') : '—';
+              const fullPath = route.fullPath || route.path || '';
+
+              let qualityBadge = '';
+              if (!route.authRequired && route.method !== 'GET' && route.method !== 'OPTIONS') {
+                qualityBadge = `<span class="quality-badge error">⚠ Missing auth</span>`;
+              } else if (!route.permission && route.authRequired) {
+                qualityBadge = `<span class="quality-badge warning">⚠ No permission</span>`;
+              } else {
+                qualityBadge = `<span class="quality-badge success">✅ OK</span>`;
+              }
+
+              html += `
+                <div class="api-card" data-path="${escapeHtml(fullPath)}" data-method="${escapeHtml(methodBadge)}" data-route-index="${routes.indexOf(route)}">
+                  <span class="method-badge ${getMethodColor(methodBadge)}">${methodBadge}</span>
+                  <div class="endpoint">
+                    <code>${escapeHtml(fullPath)}</code>
+                    <button class="copy-btn" data-path="${escapeHtml(fullPath)}" title="Copy endpoint"><i class="bi bi-clipboard"></i></button>
+                  </div>
+                  <div class="meta">
+                    <span class="file">📄 ${escapeHtml(route.file)}</span>
+                    <span class="${authClass}">${authText}</span>
+                    ${permText ? `<span class="perm">🛡 ${escapeHtml(permText)}</span>` : ''}
+                    <span class="midd">⚙ ${escapeHtml(middText)}</span>
+                    ${qualityBadge}
+                  </div>
+                </div>
+              `;
+            });
+            html += `</div></div>`;
+          }
+          apiResults.innerHTML = html;
+
+          const cards = apiResults.querySelectorAll('.api-card');
+          cards.forEach((card, index) => {
+            const delay = Math.min(index * 0.04, 0.8);
+            setTimeout(() => {
+              card.classList.add('visible');
+            }, delay * 1000);
+          });
+
+          document.querySelectorAll('.api-group-body').forEach(body => {
+            body.classList.remove('collapsed');
+          });
+        }
+
+        // ── Apply filters ──
+        function applyFilters() {
+          const search = apiSearch.value.trim().toLowerCase();
+          const method = apiMethodFilter.value;
+          const folder = apiFolderFilter.value;
+          const auth = apiAuthFilter.value;
+          const sort = apiSort.value;
+
+          let filtered = apiData.slice();
+
+          if (search) {
+            filtered = filtered.filter(r =>
+              (r.fullPath || r.path || '').toLowerCase().includes(search) ||
+              (r.file || '').toLowerCase().includes(search) ||
+              (r.folder || '').toLowerCase().includes(search) ||
+              (r.permission || '').toLowerCase().includes(search) ||
+              (r.method || '').toLowerCase().includes(search)
+            );
+          }
+          if (method !== 'all') filtered = filtered.filter(r => (r.method || '') === method);
+          if (folder !== 'all') filtered = filtered.filter(r => (r.folder || 'root') === folder);
+          if (auth === 'protected') filtered = filtered.filter(r => r.authRequired);
+          else if (auth === 'public') filtered = filtered.filter(r => !r.authRequired);
+
+          if (sort === 'folder') filtered.sort((a, b) => (a.folder || '').localeCompare(b.folder || ''));
+          else if (sort === 'path') filtered.sort((a, b) => (a.fullPath || a.path || '').localeCompare(b.fullPath || b.path || ''));
+          else if (sort === 'method') filtered.sort((a, b) => (a.method || '').localeCompare(b.method || ''));
+
+          filteredData = filtered;
+          renderRoutes(filtered);
+        }
+
+        // ── Summary animation ──
+        function animateSummary(summary) {
+          const fields = {
+            total: apiTotal,
+            GET: apiGet,
+            POST: apiPost,
+            PUT: apiPut,
+            PATCH: apiPatch,
+            DELETE: apiDelete,
+            protected: apiProtected,
+            public: apiPublic
+          };
+          for (const [key, el] of Object.entries(fields)) {
+            const target = summary[key] || 0;
+            const start = parseInt(el.textContent) || 0;
+            if (start === target) continue;
+            const duration = 600;
+            const startTime = performance.now();
+            function update(now) {
+              const elapsed = now - startTime;
+              const progress = Math.min(elapsed / duration, 1);
+              const current = Math.round(start + (target - start) * progress);
+              el.textContent = current;
+              if (progress < 1) {
+                requestAnimationFrame(update);
+              } else {
+                el.textContent = target;
+              }
+            }
+            requestAnimationFrame(update);
+          }
+        }
+
+        // ── Populate filters ──
+        function populateFilters(routes) {
+          const methods = new Set();
+          routes.forEach(r => methods.add(r.method));
+          const methodSelect = apiMethodFilter;
+          methodSelect.innerHTML = '<option value="all">All Methods</option>';
+          [...methods].sort().forEach(m => {
+            const opt = document.createElement('option');
+            opt.value = m;
+            opt.textContent = m;
+            methodSelect.appendChild(opt);
+          });
+
+          const folders = new Set(routes.map(r => r.folder || 'root'));
+          const folderSelect = apiFolderFilter;
+          folderSelect.innerHTML = '<option value="all">All Folders</option>';
+          [...folders].sort().forEach(f => {
+            const opt = document.createElement('option');
+            opt.value = f;
+            opt.textContent = f;
+            folderSelect.appendChild(opt);
+          });
+        }
+
+        // ── Load data ──
+        async function loadApiData(force = false) {
+          if (isLoading) return;
+          if (apiLoaded && !force) return;
+
+          isLoading = true;
+          apiSkeleton.style.display = 'block';
+          apiResults.innerHTML = '';
+          apiEmpty.style.display = 'none';
+          apiError.style.display = 'none';
+
+          try {
+            const res = await fetch('/api/system/routes' + (force ? '?refresh=true' : ''), {
+              headers: { 'x-csrf-token': window.__CSRF_TOKEN__ || '' }
+            });
+            if (!res.ok) throw new Error('Failed to fetch routes');
+            const data = await res.json();
+            apiData = data.routes || [];
+            apiLoaded = true;
+            animateSummary(data.summary);
+            populateFilters(apiData);
+            applyFilters();
+            if (data.errors && data.errors.length > 0) {
+              console.warn('[API Explorer] Parse errors:', data.errors);
+            }
+          } catch (err) {
+            console.error('API Explorer load error:', err);
+            apiError.style.display = 'block';
+          } finally {
+            apiSkeleton.style.display = 'none';
+            isLoading = false;
+          }
+        }
+
+        // ── Build test panel using route metadata ──
+        function buildTestPanel(route) {
+          const fullPath = route.fullPath || route.path || '';
+          const method = route.method || 'GET';
+          const pathParams = route.params || extractPathParams(fullPath);
+          const queryParams = route.query || [];
+          const bodyParams = route.body || [];
+
+          let html = `
+            <div class="api-test-section">
+              <h5>🧪 Test Endpoint</h5>
+              <div class="api-test-params">
+          `;
+
+          // Base URL (environment)
+          html += `
+            <div class="param-row">
+              <label>Base URL</label>
+              <select class="env-select">
+                <option value="same-origin">Same Origin</option>
+                <option value="localhost">http://localhost:${window.location.port || 6297}</option>
+                <option value="custom">Custom</option>
+              </select>
+            </div>
+            <div class="param-row custom-url" style="display:none;">
+              <label>Custom URL</label>
+              <input type="text" class="custom-url-input" placeholder="https://example.com" value="" />
+            </div>
+          `;
+
+          // Path parameters (auto-detected from route and handler)
+          if (pathParams.length) {
+            html += `<div class="param-row"><span class="param-label">Path Params</span></div>`;
+            pathParams.forEach(param => {
+              const defaultValue = getParamDefault(param);
+              html += `
+                <div class="param-row">
+                  <label>${escapeHtml(param)}</label>
+                  <input type="text" class="path-param" data-param="${escapeHtml(param)}" value="${escapeHtml(defaultValue)}" placeholder="${escapeHtml(param)}" />
+                </div>
+              `;
+            });
+          }
+
+          // Query parameters (if detected)
+          if (queryParams.length) {
+            html += `<div class="param-row"><span class="param-label">Query Params</span></div>`;
+            queryParams.forEach(param => {
+              const defaultValue = getParamDefault(param);
+              html += `
+                <div class="param-row">
+                  <label>${escapeHtml(param)}</label>
+                  <input type="text" class="query-param" data-param="${escapeHtml(param)}" value="${escapeHtml(defaultValue)}" placeholder="${escapeHtml(param)}" />
+                </div>
+              `;
+            });
+          } else {
+            // Fallback: manual query string
+            html += `
+              <div class="param-row">
+                <label>Query String</label>
+                <input type="text" class="query-params" placeholder="?key1=value1&key2=value2" />
+              </div>
+            `;
+          }
+
+          // Headers
+          html += `
+            <div class="param-row">
+              <label>Headers</label>
+              <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                <input type="text" class="header-input" data-header="Authorization" placeholder="Bearer ..." style="flex:1; min-width:100px;" />
+                <label style="display:flex; align-items:center; gap:4px; font-size:0.8rem;">
+                  <input type="checkbox" class="csrf-toggle" checked /> CSRF
+                </label>
+                <label style="display:flex; align-items:center; gap:4px; font-size:0.8rem;">
+                  <input type="checkbox" class="cookie-toggle" checked /> Cookies
+                </label>
+              </div>
+            </div>
+          `;
+
+          // Request body – structured if bodyParams detected, otherwise JSON textarea
+          if (method !== 'GET' && method !== 'OPTIONS') {
+            if (bodyParams.length) {
+              html += `<div class="param-row"><span class="param-label">Body</span></div>`;
+              bodyParams.forEach(param => {
+                const defaultValue = getParamDefault(param);
+                const isEnum = param === 'playerType'; // example: could be 'discord' or 'external'
+                if (isEnum) {
+                  // Use global dropdown for enum-like fields
+                  html += `
+                    <div class="param-row">
+                      <label>${escapeHtml(param)}</label>
+                      <div class="body-dropdown" data-param="${escapeHtml(param)}" data-value="${escapeHtml(defaultValue)}"></div>
+                    </div>
+                  `;
+                } else {
+                  html += `
+                    <div class="param-row">
+                      <label>${escapeHtml(param)}</label>
+                      <input type="text" class="body-param" data-param="${escapeHtml(param)}" value="${escapeHtml(defaultValue)}" placeholder="${escapeHtml(param)}" />
+                    </div>
+                  `;
+                }
+              });
+            } else {
+              // Generic JSON body
+              html += `
+                <div class="param-row">
+                  <label>Body (JSON)</label>
+                  <textarea class="request-body" rows="4" placeholder="{\n  \"key\": \"value\"\n}">{\n}</textarea>
+                </div>
+              `;
+            }
+          }
+
+          // URL preview (shows final URL with placeholders replaced)
+          let previewUrl = fullPath;
+          // We'll update it dynamically via JS
+          html += `
+            </div>
+            <div class="api-url-preview" id="apiUrlPreview">${escapeHtml(fullPath)}</div>
+            <div class="api-test-actions">
+              <button class="btn btn-primary btn-sm send-test"><i class="bi bi-send"></i> Send</button>
+              <button class="btn btn-ghost btn-sm clear-test"><i class="bi bi-x"></i> Clear</button>
+            </div>
+            <div class="api-test-response" id="testResponse">
+              <div class="resp-header">
+                <span>Response</span>
+                <span class="status" id="respStatus"></span>
+                <span id="respTime"></span>
+                <span id="respSize"></span>
+              </div>
+              <div class="resp-body" id="respBody"><span class="empty">Send a request to see the response.</span></div>
+            </div>
+          `;
+
+          return html;
+        }
+
+        // ── Open drawer ──
+        function openDrawer(route) {
+          currentRoute = route;
+          const fullPath = route.fullPath || route.path || '';
+          const fullUrl = getFullUrl(fullPath);
+          drawerTitle.textContent = `${route.method} ${fullPath}`;
+          const middText = route.middleware ? route.middleware.join(', ') : '—';
+
+          let bodyHtml = `
+            <div class="detail-row"><span class="label">Relative</span><span class="value"><code>${escapeHtml(fullPath)}</code></span></div>
+            <div class="detail-row"><span class="label">Absolute</span><span class="value"><code>${escapeHtml(fullUrl)}</code></span></div>
+            <div class="detail-row"><span class="label">Method</span><span class="value"><span class="method-badge ${getMethodColor(route.method)}">${route.method}</span></span></div>
+            <div class="detail-row"><span class="label">File</span><span class="value">${escapeHtml(route.file)}</span></div>
+            <div class="detail-row"><span class="label">Folder</span><span class="value">${escapeHtml(route.folder)}</span></div>
+            <div class="detail-row"><span class="label">Mounted</span><span class="value">${escapeHtml(route.mounted || '—')}</span></div>
+            <div class="detail-row"><span class="label">Authentication</span><span class="value">${route.authRequired ? '🔒 Yes' : '🔓 No'}</span></div>
+            ${route.permission ? `<div class="detail-row"><span class="label">Permission</span><span class="value"><span class="perm">🛡 ${escapeHtml(route.permission)}</span></span></div>` : ''}
+            <div class="detail-row"><span class="label">Middleware</span><span class="value">${escapeHtml(middText)}</span></div>
+            ${route.description ? `<div class="description">${escapeHtml(route.description)}</div>` : ''}
+          `;
+
+          bodyHtml += buildTestPanel(route);
+          drawerBody.innerHTML = bodyHtml;
+          drawerOverlay.classList.add('open');
+
+          // Prevent background scroll
+          document.body.style.overflow = 'hidden';
+          document.documentElement.style.overflow = 'hidden';
+
+          // ── Init dropdowns for enum fields ──
+          const bodyDropdowns = drawerBody.querySelectorAll('.body-dropdown');
+          bodyDropdowns.forEach(container => {
+            const param = container.dataset.param;
+            const value = container.dataset.value || '';
+            let options = [];
+            if (param === 'playerType') {
+              options = [
+                { value: 'discord', label: 'Discord' },
+                { value: 'external', label: 'External' }
+              ];
+            } else if (param === 'lang') {
+              options = [
+                { value: 'en', label: 'English' },
+                { value: 'hi', label: 'Hindi' },
+                { value: 'gu', label: 'Gujarati' },
+              ];
+            } else if (param === 'format') {
+              options = [
+                { value: 'json', label: 'JSON' },
+                { value: 'csv', label: 'CSV' },
+                { value: 'txt', label: 'Text' },
+              ];
+            }
+            if (options.length && typeof HyperCity !== 'undefined' && HyperCity.Dropdown) {
+              const dropdownId = 'body-dropdown-' + param + '-' + Date.now();
+              container.id = dropdownId;
+              const dd = HyperCity.Dropdown({
+                id: dropdownId,
+                placeholder: 'Select ' + param,
+                items: options,
+                labelKey: 'label',
+                valueKey: 'value',
+                searchable: false,
+                initialValue: value,
+                onSelect: (val) => {
+                  // The value is stored; we can read it later
+                }
+              });
+              // Store reference to get value later
+              container._dropdown = dd;
+            } else {
+              // Fallback to select
+              const sel = document.createElement('select');
+              sel.className = 'body-param';
+              sel.dataset.param = param;
+              options.forEach(opt => {
+                const op = document.createElement('option');
+                op.value = opt.value;
+                op.textContent = opt.label;
+                if (opt.value === value) op.selected = true;
+                sel.appendChild(op);
+              });
+              container.parentNode.replaceChild(sel, container);
+            }
+          });
+
+          // ── URL preview updater ──
+          function updateUrlPreview() {
+            const previewEl = document.getElementById('apiUrlPreview');
+            if (!previewEl) return;
+            let url = fullPath;
+            const pathInputs = drawerBody.querySelectorAll('.path-param');
+            pathInputs.forEach(input => {
+              const param = input.dataset.param;
+              const val = input.value.trim() || getParamDefault(param);
+              url = url.replace(new RegExp(`:${param}`, 'g'), encodeURIComponent(val));
+            });
+            // Query params
+            const queryInputs = drawerBody.querySelectorAll('.query-param');
+            if (queryInputs.length) {
+              const qs = [];
+              queryInputs.forEach(input => {
+                const param = input.dataset.param;
+                const val = input.value.trim();
+                if (val) qs.push(encodeURIComponent(param) + '=' + encodeURIComponent(val));
+              });
+              if (qs.length) url += '?' + qs.join('&');
+            } else {
+              const manualQs = drawerBody.querySelector('.query-params');
+              if (manualQs && manualQs.value.trim()) {
+                let q = manualQs.value.trim();
+                if (!q.startsWith('?')) q = '?' + q;
+                url += q;
+              }
+            }
+            previewEl.textContent = url;
+          }
+
+          drawerBody.querySelectorAll('.path-param, .query-param, .query-params').forEach(el => {
+            el.addEventListener('input', updateUrlPreview);
+            el.addEventListener('change', updateUrlPreview);
+          });
+          // Initial preview
+          updateUrlPreview();
+
+          // ── Environment toggle ──
+          const envSelect = drawerBody.querySelector('.env-select');
+          const customUrlRow = drawerBody.querySelector('.custom-url');
+          const customUrlInput = drawerBody.querySelector('.custom-url-input');
+          if (envSelect) {
+            envSelect.addEventListener('change', function() {
+              if (this.value === 'custom') {
+                customUrlRow.style.display = 'flex';
+              } else {
+                customUrlRow.style.display = 'none';
+              }
+            });
+          }
+
+          // ── Test send ──
+          const sendBtn = drawerBody.querySelector('.send-test');
+          const clearBtn = drawerBody.querySelector('.clear-test');
+          const respBody = document.getElementById('respBody');
+          const respStatus = document.getElementById('respStatus');
+          const respTime = document.getElementById('respTime');
+          const respSize = document.getElementById('respSize');
+
+          if (sendBtn) {
+            sendBtn.addEventListener('click', async function() {
+              const requestMethod = route.method || 'GET';
+
+              // Build base URL
+              let baseUrl = window.location.origin;
+              if (envSelect) {
+                const env = envSelect.value;
+                if (env === 'localhost') {
+                  baseUrl = `http://localhost:${window.location.port || 6297}`;
+                } else if (env === 'custom' && customUrlInput) {
+                  baseUrl = customUrlInput.value.trim() || window.location.origin;
+                }
+              }
+
+              // Build full path with replaced path params
+              let url = fullPath;
+              const pathInputs = drawerBody.querySelectorAll('.path-param');
+              pathInputs.forEach(input => {
+                const param = input.dataset.param;
+                const val = input.value.trim();
+                if (val) {
+                  url = url.replace(new RegExp(`:${param}`, 'g'), encodeURIComponent(val));
+                }
+              });
+
+              // Query parameters (structured)
+              const queryInputs = drawerBody.querySelectorAll('.query-param');
+              const queryParts = [];
+              queryInputs.forEach(input => {
+                const param = input.dataset.param;
+                const val = input.value.trim();
+                if (val) {
+                  queryParts.push(encodeURIComponent(param) + '=' + encodeURIComponent(val));
+                }
+              });
+              const manualQs = drawerBody.querySelector('.query-params');
+              if (manualQs && manualQs.value.trim()) {
+                let q = manualQs.value.trim();
+                if (!q.startsWith('?')) q = '?' + q;
+                // Append to queryParts? Actually we can just append directly.
+                // For simplicity, we'll use the manual one if present, otherwise build from inputs.
+              }
+              if (queryParts.length) {
+                url += '?' + queryParts.join('&');
+              } else if (manualQs && manualQs.value.trim()) {
+                let q = manualQs.value.trim();
+                if (!q.startsWith('?')) q = '?' + q;
+                url += q;
+              }
+
+              const fullUrl = baseUrl + url;
+
+              // Headers
+              const headers = {};
+              const authInput = drawerBody.querySelector('.header-input[data-header="Authorization"]');
+              if (authInput && authInput.value.trim()) {
+                headers['Authorization'] = authInput.value.trim();
+              }
+              const csrfCheck = drawerBody.querySelector('.csrf-toggle');
+              if (csrfCheck && csrfCheck.checked) {
+                headers['x-csrf-token'] = window.__CSRF_TOKEN__ || '';
+              }
+              const cookieCheck = drawerBody.querySelector('.cookie-toggle');
+
+              // Body
+              let body = null;
+              // Check if we have structured body params
+              const bodyInputs = drawerBody.querySelectorAll('.body-param');
+              const bodyDropdowns = drawerBody.querySelectorAll('.body-dropdown');
+              if (bodyInputs.length || bodyDropdowns.length) {
+                const bodyObj = {};
+                bodyInputs.forEach(input => {
+                  const param = input.dataset.param;
+                  const val = input.value.trim();
+                  if (val) bodyObj[param] = val;
+                });
+                bodyDropdowns.forEach(container => {
+                  const param = container.dataset.param;
+                  const dd = container._dropdown;
+                  if (dd) {
+                    const val = dd.getValue();
+                    if (val) bodyObj[param] = val;
+                  }
+                });
+                if (Object.keys(bodyObj).length) {
+                  body = bodyObj;
+                }
+              } else {
+                // Generic JSON body
+                const bodyTextarea = drawerBody.querySelector('.request-body');
+                if (bodyTextarea && bodyTextarea.value.trim()) {
+                  try {
+                    body = JSON.parse(bodyTextarea.value.trim());
+                  } catch (e) {
+                    body = bodyTextarea.value.trim();
+                  }
+                }
+              }
+
+              const respContainer = document.getElementById('testResponse');
+              respContainer.classList.add('visible');
+              respStatus.textContent = '⏳ Sending...';
+              respStatus.className = 'status';
+              respTime.textContent = '';
+              respSize.textContent = '';
+              respBody.innerHTML = '<span class="empty">Waiting...</span>';
+
+              const startTime = performance.now();
+
+              try {
+                const fetchOptions = {
+                  method: requestMethod,
+                  headers: headers,
+                  credentials: cookieCheck && cookieCheck.checked ? 'include' : 'same-origin',
+                };
+                if (body) {
+                  fetchOptions.body = typeof body === 'string' ? body : JSON.stringify(body);
+                  if (!headers['Content-Type']) {
+                    fetchOptions.headers['Content-Type'] = 'application/json';
+                  }
+                }
+
+                const response = await fetch(fullUrl, fetchOptions);
+                const endTime = performance.now();
+                const duration = Math.round(endTime - startTime);
+                respTime.textContent = `${duration} ms`;
+
+                const statusText = response.status + ' ' + response.statusText;
+                respStatus.textContent = statusText;
+                respStatus.className = 'status ' + (response.ok ? 'ok' : 'error');
+
+                const responseData = await response.text();
+                let pretty = responseData;
+                try {
+                  const json = JSON.parse(responseData);
+                  pretty = JSON.stringify(json, null, 2);
+                } catch (_) { /* keep raw */ }
+                respBody.innerHTML = pretty || '<span class="empty">(empty response)</span>';
+                respSize.textContent = (new Blob([responseData]).size / 1024).toFixed(2) + ' KB';
+              } catch (err) {
+                respStatus.textContent = '❌ Error';
+                respStatus.className = 'status error';
+                respBody.innerHTML = `<span style="color:var(--danger);">${escapeHtml(err.message)}</span>`;
+              }
+            });
+          }
+
+          if (clearBtn) {
+            clearBtn.addEventListener('click', function() {
+              drawerBody.querySelectorAll('.path-param, .query-param, .body-param').forEach(inp => inp.value = getParamDefault(inp.dataset.param));
+              const queryInput = drawerBody.querySelector('.query-params');
+              if (queryInput) queryInput.value = '';
+              const authInput = drawerBody.querySelector('.header-input[data-header="Authorization"]');
+              if (authInput) authInput.value = '';
+              const bodyTextarea = drawerBody.querySelector('.request-body');
+              if (bodyTextarea) bodyTextarea.value = '{\n}';
+              const respContainer = document.getElementById('testResponse');
+              respContainer.classList.remove('visible');
+              updateUrlPreview();
+            });
+          }
+        }
+
+        // ── SINGLE DELEGATED EVENT LISTENER ──
+        apiResults.addEventListener('click', async function(e) {
+          const copyBtn = e.target.closest('.copy-btn');
+          if (copyBtn) {
+            e.stopPropagation();
+            const path = copyBtn.dataset.path;
+            if (path) await copyWithFeedback(getFullUrl(path), copyBtn);
+            return;
+          }
+
+          const header = e.target.closest('.api-group-header');
+          if (header) {
+            const body = header.nextElementSibling;
+            const icon = header.querySelector('i');
+            if (body) {
+              body.classList.toggle('collapsed');
+              icon.className = body.classList.contains('collapsed') ? 'bi bi-chevron-right' : 'bi bi-chevron-down';
+            }
+            return;
+          }
+
+          const card = e.target.closest('.api-card');
+          if (card) {
+            const index = card.dataset.routeIndex;
+            const route = filteredData[index];
+            if (route) openDrawer(route);
+          }
+        });
+
+        // ── Drawer close ──
+        function closeDrawer() {
+          drawerOverlay.classList.remove('open');
+          document.body.style.overflow = '';
+          document.documentElement.style.overflow = '';
+        }
+        drawerClose.addEventListener('click', closeDrawer);
+        drawerOverlay.addEventListener('click', (e) => {
+          if (e.target === drawerOverlay) closeDrawer();
+        });
+
+        // ── Filter toggle (mobile) ──
+        filterToggle.addEventListener('click', () => filterGroup.classList.toggle('open'));
+
+        // ── Clear filters ──
+        clearFiltersBtn.addEventListener('click', () => {
+          apiSearch.value = '';
+          apiMethodFilter.value = 'all';
+          apiFolderFilter.value = 'all';
+          apiAuthFilter.value = 'all';
+          apiSort.value = 'folder';
+          applyFilters();
+        });
+
+        // ── Refresh ──
+        apiRefreshBtn.addEventListener('click', () => loadApiData(true));
+        apiRetryBtn.addEventListener('click', () => loadApiData(true));
+        apiFloatingRefresh.addEventListener('click', () => loadApiData(true));
+
+        // ── Search / filters / sort ──
+        apiSearch.addEventListener('input', applyFilters);
+        apiMethodFilter.addEventListener('change', applyFilters);
+        apiFolderFilter.addEventListener('change', applyFilters);
+        apiAuthFilter.addEventListener('change', applyFilters);
+        apiSort.addEventListener('change', applyFilters);
+
+        // ── Export ──
+        apiExportJson.addEventListener('click', function() {
+          const json = JSON.stringify(filteredData, null, 2);
+          const blob = new Blob([json], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'api_routes.json';
+          a.click();
+          URL.revokeObjectURL(url);
+          if (window.showToast) window.showToast('success', 'Exported JSON');
+        });
+
+        apiExportCsv.addEventListener('click', function() {
+          const headers = ['Path', 'Method', 'File', 'Folder', 'Auth Required', 'Permission', 'Middleware'];
+          const rows = filteredData.map(r => [
+            r.fullPath || r.path || '',
+            r.method || '',
+            r.file || '',
+            r.folder || '',
+            r.authRequired ? 'Yes' : 'No',
+            r.permission || '',
+            (r.middleware || []).join('; ')
+          ]);
+          const csvContent = [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
+          const blob = new Blob([csvContent], { type: 'text/csv' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'api_routes.csv';
+          a.click();
+          URL.revokeObjectURL(url);
+          if (window.showToast) window.showToast('success', 'Exported CSV');
+        });
+
+        // ── Lazy load ──
+        const apiTab = document.querySelector('.bot-tab[data-panel="api"]');
+        if (apiTab) {
+          apiTab.addEventListener('click', function() {
+            if (!apiLoaded) loadApiData();
+          });
+        }
+        if (document.querySelector('.bot-tab[data-panel="api"].active')) {
+          loadApiData();
+        }
+        if (savedTab === 'api') {
+          setTimeout(() => { if (!apiLoaded) loadApiData(); }, 200);
+        }
+
+        // ── Sticky toolbar ──
+        const toolbar = document.getElementById('apiToolbar');
+        window.addEventListener('scroll', () => {
+          if (window.scrollY > 80) toolbar.classList.add('scrolled');
+          else toolbar.classList.remove('scrolled');
+        }, { passive: true });
+
+      })();
+
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('partials/head', { title: 'My Hero Images' }) %>
+  <style>
+    /* ============================================================
+       MY HERO IMAGES – COMPLETE STYLES
+    ============================================================ */
+
+    /* ---- Upload Area ---- */
+    .upload-area {
+      background: var(--glass);
+      border: 2px dashed var(--glass-border);
+      border-radius: var(--radius);
+      padding: 32px 24px;
+      text-align: center;
+      transition: border-color 0.3s, background 0.3s;
+      cursor: pointer;
+      margin-bottom: 20px;
+    }
+    .upload-area.dragover {
+      border-color: var(--accent-cyan);
+      background: rgba(88, 101, 242, 0.05);
+    }
+    .upload-area .upload-icon {
+      font-size: 3.5rem;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .upload-area p {
+      margin: 0 0 12px;
+      color: var(--text-muted);
+    }
+    .upload-area .btn {
+      margin-top: 4px;
+    }
+
+    /* ---- Preview Grid ---- */
+    .preview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 16px;
+      margin: 16px 0;
+    }
+    .preview-item {
+      background: var(--bg-2);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--glass-border);
+      overflow: hidden;
+      transition: border-color 0.2s;
+      position: relative;
+    }
+    .preview-item .preview-img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      display: block;
+      background: var(--glass-strong);
+    }
+    .preview-item .preview-info {
+      padding: 8px 12px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+    .preview-item .preview-info .name {
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .preview-item .preview-info .details {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .preview-item .preview-info .status {
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 0.7rem;
+    }
+    .status.ready { background: var(--success); color: #fff; }
+    .status.unsupported { background: var(--danger); color: #fff; }
+    .status.too-large { background: var(--danger); color: #fff; }
+    .status.duplicate { background: var(--accent-amber); color: #000; }
+    .preview-item .remove-btn {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      background: rgba(0,0,0,0.6);
+      border: none;
+      color: #fff;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s;
+      z-index: 2;
+    }
+    .preview-item .remove-btn:hover { background: var(--danger); }
+
+    /* ---- Upload Queue ---- */
+    .queue-container {
+      background: var(--bg-2);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin: 16px 0;
+      display: none;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .queue-container .queue-header {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .queue-container .queue-header .overall-progress {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .queue-container .queue-header .overall-progress .bar {
+      width: 120px;
+      height: 6px;
+      background: var(--glass);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .queue-container .queue-header .overall-progress .bar .fill {
+      height: 100%;
+      background: var(--accent-blurple);
+      width: 0%;
+      transition: width 0.3s;
+    }
+    .queue-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--glass-border);
+    }
+    .queue-item:last-child { border-bottom: none; }
+    .queue-item .q-icon { font-size: 1.2rem; width: 24px; text-align: center; }
+    .queue-item .q-info { flex: 1; min-width: 0; }
+    .queue-item .q-info .q-name { font-weight: 500; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .queue-item .q-info .q-status { font-size: 0.75rem; color: var(--text-muted); }
+    .queue-item .q-progress {
+      width: 80px;
+      height: 4px;
+      background: var(--glass);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .queue-item .q-progress .fill {
+      height: 100%;
+      background: var(--accent-blurple);
+      width: 0%;
+      transition: width 0.3s;
+    }
+    .queue-item .q-status-badge {
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 1px 8px;
+      border-radius: 12px;
+      white-space: nowrap;
+    }
+    .q-status-badge.waiting { background: var(--glass); color: var(--text-muted); }
+    .q-status-badge.compressing { background: var(--accent-amber); color: #000; }
+    .q-status-badge.uploading { background: var(--accent-blurple); color: #fff; }
+    .q-status-badge.completed { background: var(--success); color: #fff; }
+    .q-status-badge.failed { background: var(--danger); color: #fff; }
+    .q-status-badge.duplicate { background: var(--accent-amber); color: #000; }
+
+    /* ---- Upload Summary Card ---- */
+    .summary-card {
+      background: var(--bg-2);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin: 16px 0;
+      display: none;
+      animation: fadeSlideUp 0.4s ease;
+    }
+    .summary-card .summary-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 1.1rem;
+      margin-bottom: 12px;
+    }
+    .summary-card .summary-header .close-summary {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.5rem;
+      cursor: pointer;
+    }
+    .summary-card .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .summary-card .summary-stats .stat {
+      background: var(--glass);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+    }
+    .summary-card .summary-stats .stat .number {
+      font-weight: 700;
+      font-size: 1.3rem;
+    }
+    .summary-card .summary-stats .stat .label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+    .summary-card .summary-results {
+      max-height: 200px;
+      overflow-y: auto;
+      font-size: 0.85rem;
+    }
+    .summary-card .summary-results .result-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 0;
+    }
+    .summary-card .summary-results .result-line .icon { width: 20px; text-align: center; }
+
+    /* ---- Latest Hero with fade ---- */
+    .latest-hero {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin: 24px 0;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .latest-hero .latest-image {
+      flex: 0 0 160px;
+      height: 160px;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--bg-2);
+      border: 1px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .latest-hero .latest-image img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .latest-hero .latest-image img.fade-out {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+    .latest-hero .latest-image img.fade-in {
+      opacity: 1;
+      transform: scale(1);
+    }
+    .latest-hero .latest-info {
+      flex: 1;
+      min-width: 150px;
+    }
+    .latest-hero .latest-info h3 {
+      margin: 0 0 4px;
+      font-size: 1.1rem;
+      color: var(--text-primary);
+    }
+    .latest-hero .latest-info .meta {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      transition: opacity 0.3s ease;
+    }
+
+    /* ---- Gallery with skeleton ---- */
+    .heroes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .hero-card, .skeleton-card {
+      background: var(--bg-2);
+      border-radius: var(--radius);
+      border: 1px solid var(--glass-border);
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .hero-card:hover {
+      transform: scale(1.02);
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+    }
+    .hero-card img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      display: block;
+      transition: opacity 0.3s ease;
+    }
+    .hero-card .card-meta {
+      padding: 8px 12px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .skeleton-card {
+      animation: shimmer 1.5s infinite;
+      background: linear-gradient(90deg, var(--glass) 25%, var(--glass-strong) 50%, var(--glass) 75%);
+      background-size: 200% 100%;
+    }
+    @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+    .skeleton-card .skeleton-img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: var(--glass);
+    }
+    .skeleton-card .skeleton-text {
+      height: 12px;
+      margin: 8px 12px;
+      background: var(--glass);
+      border-radius: 4px;
+    }
+
+    .load-more-trigger {
+      text-align: center;
+      padding: 20px;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      grid-column: 1 / -1;
+    }
+
+    /* ---- Animations ---- */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ---- Responsive ---- */
+    @media (max-width: 600px) {
+      .heroes-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+      .preview-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+      .queue-container .queue-header .overall-progress .bar { width: 80px; }
+      .summary-card .summary-stats { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    /* ============================================================
+       FULL-SCREEN VIEWER
+    ============================================================ */
+    #fullscreenViewer {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, var(--bg-1), var(--bg-2));
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      z-index: 99999;
+      justify-content: center;
+      align-items: center;
+      padding: 0;
+      box-sizing: border-box;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      touch-action: none;
+      user-select: none;
+    }
+    #fullscreenViewer.open {
+      display: flex;
+      opacity: 1;
+    }
+    #fullscreenViewer.closing {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    #fullscreenViewer .viewer-modal {
+      display: grid;
+      grid-template-rows: 1fr auto auto auto;
+      width: 100vw;
+      height: 100vh;
+      max-width: 100vw;
+      max-height: 100vh;
+      background: transparent;
+      overflow: hidden;
+      place-items: center;
+      position: relative;
+    }
+
+    #fullscreenViewer .viewer-img-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      background: transparent;
+      touch-action: none;
+      will-change: transform, opacity;
+    }
+
+    #fullscreenViewer .viewer-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      will-change: transform;
+      transition: transform 0.1s ease, opacity 0.3s ease;
+      touch-action: none;
+      cursor: default;
+      display: block;
+      opacity: 1;
+      border-radius: 4px;
+      box-shadow: 0 8px 40px rgba(0, 0, 0, 0.2);
+    }
+    #fullscreenViewer .viewer-img.hidden {
+      opacity: 0;
+    }
+    #fullscreenViewer .viewer-img.dragging {
+      cursor: grabbing;
+    }
+    #fullscreenViewer .viewer-img.zoom-out-cursor {
+      cursor: zoom-out;
+    }
+    #fullscreenViewer .viewer-img.zoom-in-cursor {
+      cursor: zoom-in;
+    }
+    #fullscreenViewer .viewer-img.grab-cursor {
+      cursor: grab;
+    }
+
+    #fullscreenViewer .viewer-loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 5;
+      color: var(--text-muted);
+      text-align: center;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      pointer-events: none;
+      width: 200px;
+    }
+    #fullscreenViewer .viewer-loading.active {
+      display: flex;
+    }
+    #fullscreenViewer .viewer-loading .skeleton {
+      background: linear-gradient(90deg, var(--glass) 25%, var(--glass-strong) 50%, var(--glass) 75%);
+      background-size: 200% 100%;
+      animation: skeletonWave 1.4s ease infinite;
+      border-radius: 8px;
+      height: 12px;
+      width: 100%;
+    }
+    @keyframes skeletonWave {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    #fullscreenViewer .viewer-loading .skeleton:last-child {
+      width: 60%;
+    }
+
+    #fullscreenViewer .viewer-nav {
+      position: fixed !important;
+      top: 50% !important;
+      transform: translateY(-50%) !important;
+      background: var(--glass) !important;
+      border: 1px solid var(--glass-border) !important;
+      color: var(--text-primary) !important;
+      font-size: 2.2rem !important;
+      width: 48px !important;
+      height: 48px !important;
+      border-radius: 50% !important;
+      cursor: pointer !important;
+      z-index: 99999 !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      transition: background 0.2s, transform 0.15s !important;
+      backdrop-filter: blur(8px) !important;
+      line-height: 1 !important;
+      padding: 0 !important;
+      border: none !important;
+      overflow: visible !important;
+    }
+    #fullscreenViewer .viewer-nav:hover {
+      background: var(--glass-strong) !important;
+      transform: translateY(-50%) scale(1.05) !important;
+    }
+    #fullscreenViewer .viewer-nav.prev {
+      left: max(12px, env(safe-area-inset-left, 12px)) !important;
+      right: auto !important;
+    }
+    #fullscreenViewer .viewer-nav.next {
+      right: max(12px, env(safe-area-inset-right, 12px)) !important;
+      left: auto !important;
+    }
+    #fullscreenViewer .viewer-nav:disabled {
+      opacity: 0.25 !important;
+      pointer-events: none !important;
+    }
+
+    #fullscreenViewer .viewer-close {
+      position: fixed !important;
+      top: max(16px, env(safe-area-inset-top, 16px)) !important;
+      right: max(16px, env(safe-area-inset-right, 16px)) !important;
+      background: var(--glass) !important;
+      border: 1px solid var(--glass-border) !important;
+      color: var(--text-primary) !important;
+      font-size: 2rem !important;
+      width: 48px !important;
+      height: 48px !important;
+      border-radius: 50% !important;
+      cursor: pointer !important;
+      z-index: 999999999 !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      transition: background 0.2s, transform 0.15s !important;
+      backdrop-filter: blur(8px) !important;
+      line-height: 1 !important;
+      padding: 0 !important;
+      border: none !important;
+      overflow: visible !important;
+    }
+    #fullscreenViewer .viewer-close:hover {
+      background: rgba(255, 50, 50, 0.25) !important;
+      transform: scale(1.05) !important;
+    }
+
+    #fullscreenViewer .viewer-info {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px 24px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      padding: 10px 20px;
+      border-radius: 40px;
+      margin: 8px 16px 4px;
+      color: var(--text-primary);
+      font-size: 0.85rem;
+      width: auto;
+      max-width: 95vw;
+    }
+    #fullscreenViewer .viewer-info .info-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    #fullscreenViewer .viewer-info .info-item i {
+      color: var(--accent-cyan);
+    }
+    #fullscreenViewer .viewer-info .info-item .label {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+    #fullscreenViewer .viewer-info .counter {
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 12px;
+      border-radius: 20px;
+    }
+
+    #fullscreenViewer .viewer-thumbs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 6px 12px;
+      max-width: 95vw;
+      margin: 4px 0;
+      flex-shrink: 0;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+    }
+    #fullscreenViewer .viewer-thumbs::-webkit-scrollbar {
+      height: 4px;
+    }
+    #fullscreenViewer .viewer-thumbs::-webkit-scrollbar-thumb {
+      background: var(--accent-cyan);
+      border-radius: 4px;
+    }
+    #fullscreenViewer .viewer-thumbs .thumb {
+      flex: 0 0 56px;
+      height: 56px;
+      border-radius: 6px;
+      overflow: hidden;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: border-color 0.15s, transform 0.15s;
+      opacity: 0.5;
+    }
+    #fullscreenViewer .viewer-thumbs .thumb:hover {
+      transform: scale(1.05);
+      opacity: 0.85;
+    }
+    #fullscreenViewer .viewer-thumbs .thumb.active {
+      border-color: var(--accent-cyan);
+      opacity: 1;
+    }
+    #fullscreenViewer .viewer-thumbs .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    #fullscreenViewer .viewer-controls {
+      display: flex !important;
+      gap: 6px !important;
+      align-items: center !important;
+      background: var(--glass) !important;
+      border: 1px solid var(--glass-border) !important;
+      backdrop-filter: blur(12px) !important;
+      padding: 6px 12px !important;
+      border-radius: 40px !important;
+      margin: 4px 0 12px;
+      flex-shrink: 0;
+    }
+    #fullscreenViewer .viewer-controls button {
+      background: transparent !important;
+      border: none !important;
+      color: var(--text-primary) !important;
+      font-size: 1.1rem !important;
+      width: 34px !important;
+      height: 34px !important;
+      border-radius: 50% !important;
+      cursor: pointer !important;
+      transition: background 0.2s !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      padding: 0 !important;
+      position: relative !important;
+      overflow: visible !important;
+    }
+    #fullscreenViewer .viewer-controls button:hover {
+      background: var(--glass-strong) !important;
+    }
+    #fullscreenViewer .viewer-controls .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--glass-border);
+    }
+    #fullscreenViewer .viewer-controls .zoom-level {
+      color: var(--text-primary);
+      font-size: 0.7rem;
+      min-width: 36px;
+      text-align: center;
+      font-family: var(--font-mono);
+    }
+
+    @media (max-width: 600px) {
+      .heroes-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+      #fullscreenViewer .viewer-close {
+        width: 40px !important;
+        height: 40px !important;
+        font-size: 1.6rem !important;
+      }
+      #fullscreenViewer .viewer-nav {
+        width: 36px !important;
+        height: 36px !important;
+        font-size: 1.6rem !important;
+      }
+      #fullscreenViewer .viewer-nav.prev {
+        left: max(8px, env(safe-area-inset-left, 8px)) !important;
+      }
+      #fullscreenViewer .viewer-nav.next {
+        right: max(8px, env(safe-area-inset-right, 8px)) !important;
+      }
+      #fullscreenViewer .viewer-info {
+        font-size: 0.7rem;
+        padding: 6px 12px;
+        gap: 6px 12px;
+        border-radius: 24px;
+        margin: 4px 8px;
+      }
+      #fullscreenViewer .viewer-thumbs .thumb {
+        flex: 0 0 44px;
+        height: 44px;
+      }
+      #fullscreenViewer .viewer-controls button {
+        width: 28px !important;
+        height: 28px !important;
+        font-size: 0.9rem !important;
+      }
+      #fullscreenViewer .viewer-controls {
+        padding: 4px 10px !important;
+        gap: 4px !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Loading Screen -->
+  <%- include('partials/loading-screen') %>
+
+  <div class="app-shell">
+    <%- include('partials/sidebar', { active: 'my-hero-images' }) %>
+    <div class="main-wrap">
+      <%- include('partials/topbar') %>
+      <main class="page-content">
+        <div class="container">
+          <h1 style="margin-bottom:8px;">My Hero Images</h1>
+          <p class="text-muted" style="margin-bottom:24px;">Upload and manage your own hero images.</p>
+
+          <!-- Upload Area -->
+          <div class="upload-area" id="uploadArea">
+            <div class="upload-icon"><i class="bi bi-cloud-arrow-up"></i></div>
+            <p>Drag &amp; drop images here, or click the button below</p>
+            <button class="btn btn-primary" id="selectImagesBtn">Select Images</button>
+            <input type="file" id="fileInput" accept="image/*" multiple style="display:none;" />
+          </div>
+
+          <!-- Preview Grid -->
+          <div class="preview-grid" id="previewGrid"></div>
+
+          <!-- Upload Actions -->
+          <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:24px;">
+            <button class="btn btn-primary" id="uploadBtn" disabled>
+              <span id="uploadBtnText">Upload All</span>
+              <span id="uploadBtnSpinner" style="display:none;" class="spinner-border spinner-border-sm"></span>
+            </button>
+            <button class="btn btn-ghost" id="clearPreviewBtn" disabled>Clear All</button>
+          </div>
+
+          <!-- Upload Queue -->
+          <div class="queue-container" id="queueContainer">
+            <div class="queue-header">
+              <span>Uploading Hero Images</span>
+              <div class="overall-progress">
+                <span id="queueProgressText">0%</span>
+                <div class="bar"><div class="fill" id="queueProgressFill"></div></div>
+                <span id="queueCountText">0 / 0</span>
+              </div>
+            </div>
+            <div id="queueItems"></div>
+          </div>
+
+          <!-- Summary Card -->
+          <div class="summary-card" id="summaryCard">
+            <div class="summary-header">
+              <span>━━━━━━━━━━━━━━━━━━━━━━</span>
+              <button class="close-summary" id="closeSummaryBtn">&times;</button>
+            </div>
+            <div class="summary-stats" id="summaryStats"></div>
+            <div class="summary-results" id="summaryResults"></div>
+            <div style="margin-top:8px; font-size:0.8rem; color:var(--text-muted);" id="summaryTime"></div>
+            <div style="margin-top:4px; font-size:0.85rem;">Your uploaded heroes are now available on your Warboard.</div>
+            <div style="margin-top:4px;">━━━━━━━━━━━━━━━━━━━━━━</div>
+          </div>
+
+          <!-- Latest Hero -->
+          <div class="latest-hero" id="latestHero">
+            <div class="latest-image">
+              <img id="latestImg" src="" alt="Latest hero" style="display:none;" />
+            </div>
+            <div class="latest-info">
+              <h3>Latest Hero Image</h3>
+              <div class="meta" id="latestMeta">No images uploaded yet.</div>
+            </div>
+          </div>
+
+          <!-- Gallery -->
+          <h2 style="margin-top:32px;">Hero Gallery</h2>
+          <div class="heroes-grid" id="heroesGrid"></div>
+          <div class="load-more-trigger" id="loadMoreTrigger">Loading more...</div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Fullscreen Viewer -->
+  <div id="fullscreenViewer">
+    <div class="viewer-modal">
+      <div class="viewer-img-wrap" id="viewerImgWrap">
+        <div class="viewer-loading" id="viewerLoading">
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+          <span style="font-size:0.9rem;">Loading Hero…</span>
+        </div>
+        <img class="viewer-img" id="viewerImg" src="" alt="" draggable="false" />
+        <button class="viewer-nav prev" id="fsPrev" disabled>‹</button>
+        <button class="viewer-nav next" id="fsNext" disabled>›</button>
+      </div>
+      <button class="viewer-close" id="fsClose">&times;</button>
+
+      <div class="viewer-info" id="viewerInfo">
+        <span class="info-item"><i class="bi bi-person"></i> <span id="infoPlayerName">You</span></span>
+        <span class="info-item"><i class="bi bi-calendar"></i> <span id="infoDate">—</span></span>
+        <span class="info-item counter" id="fsCounter">Image 1 / 1</span>
+      </div>
+
+      <div class="viewer-thumbs" id="viewerThumbs"></div>
+
+      <div class="viewer-controls">
+        <button id="zoomInBtn" title="Zoom In">+</button>
+        <button id="zoomOutBtn" title="Zoom Out">−</button>
+        <button id="zoomResetBtn" title="Reset Zoom">⟲</button>
+        <span class="zoom-level" id="zoomLevel">100%</span>
+        <span class="divider"></span>
+        <button id="fullscreenBtn" title="Fullscreen">⤢</button>
+        <button id="downloadBtn" title="Download">⬇</button>
+      </div>
+    </div>
+  </div>
+
+  <%- include('partials/scripts') %>
+  <script src="/js/utils/imageCompressor.js"></script>
+
+  <script>
+    // ============================================================
+    // CONFIGURATION
+    // ============================================================
+    const MAX_FILE_SIZE = window.__ENV__?.MAX_HERO_IMAGE_SIZE || 5 * 1024 * 1024;
+    const PAGE_SIZE = 20;
+    const COMPRESSION_THRESHOLD = 1024 * 1024;
+
+    // ============================================================
+    // SAFE HASHING (with fallback)
+    // ============================================================
+    async function computeFileHash(file) {
+      try {
+        // Check if crypto.subtle is available
+        if (!window.crypto || !window.crypto.subtle) {
+          console.warn('[computeFileHash] crypto.subtle not available – skipping hash');
+          return null;
+        }
+        const buffer = await file.arrayBuffer();
+        const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+      } catch (err) {
+        console.warn('[computeFileHash] Failed:', err.message);
+        return null;
+      }
+    }
+
+    // ============================================================
+    // STATE
+    // ============================================================
+    const csrfToken = window.__CSRF_TOKEN__ || '';
+    let selectedFiles = [];
+    let uploadedImages = [];
+    let galleryOffset = 0;
+    let galleryTotal = 0;
+    let isLoadingGallery = false;
+    let hasMore = true;
+    let serverHashes = new Set();
+    let isUploading = false;
+    let abortController = null;
+
+    // ============================================================
+    // DOM REFS
+    // ============================================================
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('fileInput');
+    const selectBtn = document.getElementById('selectImagesBtn');
+    const previewGrid = document.getElementById('previewGrid');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const uploadBtnText = document.getElementById('uploadBtnText');
+    const uploadBtnSpinner = document.getElementById('uploadBtnSpinner');
+    const clearPreviewBtn = document.getElementById('clearPreviewBtn');
+    const queueContainer = document.getElementById('queueContainer');
+    const queueItems = document.getElementById('queueItems');
+    const queueProgressFill = document.getElementById('queueProgressFill');
+    const queueProgressText = document.getElementById('queueProgressText');
+    const queueCountText = document.getElementById('queueCountText');
+    const summaryCard = document.getElementById('summaryCard');
+    const summaryStats = document.getElementById('summaryStats');
+    const summaryResults = document.getElementById('summaryResults');
+    const summaryTime = document.getElementById('summaryTime');
+    const closeSummaryBtn = document.getElementById('closeSummaryBtn');
+    const latestImg = document.getElementById('latestImg');
+    const latestMeta = document.getElementById('latestMeta');
+    const heroesGrid = document.getElementById('heroesGrid');
+    const loadMoreTrigger = document.getElementById('loadMoreTrigger');
+
+    // ============================================================
+    // TOAST & DATE FORMATTER
+    // ============================================================
+    const showToast = window.showToast || function(type, msg) { alert(msg); };
+    function formatMyDate(dateStr) {
+      if (!dateStr) return '—';
+      if (typeof window.formatDateTime === 'function') {
+        try { return window.formatDateTime(dateStr); } catch { return dateStr; }
+      }
+      const d = new Date(dateStr);
+      return isNaN(d) ? dateStr : d.toLocaleString();
+    }
+
+    // ============================================================
+    // FETCH SERVER HASHES
+    // ============================================================
+    async function fetchServerHashes() {
+      try {
+        const res = await fetch('/api/warboard/my-hero-image-hashes', { headers: { 'x-csrf-token': csrfToken } });
+        if (res.ok) {
+          const data = await res.json();
+          serverHashes = new Set(data.hashes || []);
+        }
+      } catch (e) { console.warn('Failed to fetch hashes:', e); }
+    }
+
+    // ============================================================
+    // GALLERY FUNCTIONS
+    // ============================================================
+    async function fetchGallery(reset = true) {
+      if (isLoadingGallery) return;
+      if (reset) {
+        galleryOffset = 0;
+        hasMore = true;
+        uploadedImages = [];
+        heroesGrid.innerHTML = '';
+        loadMoreTrigger.style.display = 'block';
+        loadMoreTrigger.textContent = 'Loading more...';
+      }
+      if (!hasMore) {
+        loadMoreTrigger.style.display = 'none';
+        return;
+      }
+      isLoadingGallery = true;
+
+      if (!reset) {
+        const skeletonHtml = Array(4).fill(0).map(() => `
+          <div class="skeleton-card">
+            <div class="skeleton-img"></div>
+            <div class="skeleton-text"></div>
+          </div>
+        `).join('');
+        heroesGrid.insertAdjacentHTML('beforeend', skeletonHtml);
+      }
+
+      try {
+        console.log(`[fetchGallery] Fetching offset ${galleryOffset}`);
+        const url = `/api/warboard/my-hero-images?limit=${PAGE_SIZE}&offset=${galleryOffset}`;
+        const res = await fetch(url, { headers: { 'x-csrf-token': csrfToken } });
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+        const data = await res.json();
+        console.log('[fetchGallery] Received data:', data);
+
+        const newImages = data.images || [];
+        galleryTotal = data.total || 0;
+        hasMore = galleryOffset + newImages.length < galleryTotal;
+
+        if (reset) {
+          uploadedImages = newImages;
+        } else {
+          uploadedImages = uploadedImages.concat(newImages);
+        }
+        galleryOffset += newImages.length;
+
+        if (!reset) {
+          document.querySelectorAll('.skeleton-card').forEach(el => el.remove());
+        }
+
+        renderGallery(reset);
+      } catch (e) {
+        console.error('[fetchGallery] Error:', e);
+        showToast('error', 'Failed to load images: ' + e.message);
+        if (!reset) {
+          document.querySelectorAll('.skeleton-card').forEach(el => el.remove());
+        }
+      } finally {
+        isLoadingGallery = false;
+        if (!hasMore) {
+          loadMoreTrigger.style.display = 'none';
+        } else {
+          loadMoreTrigger.style.display = 'block';
+          loadMoreTrigger.textContent = 'Loading more...';
+        }
+      }
+    }
+
+    function renderGallery(reset) {
+      if (uploadedImages.length === 0 && !isLoadingGallery) {
+        heroesGrid.innerHTML = `<p class="text-muted" style="grid-column:1/-1;text-align:center;padding:40px 0;">You haven't uploaded any hero images yet.</p>`;
+        loadMoreTrigger.style.display = 'none';
+        return;
+      }
+
+      let html = '';
+      uploadedImages.forEach((img, idx) => {
+        const formattedDate = formatMyDate(img.created_at);
+        html += `
+          <div class="hero-card" data-id="${img.id}" data-path="${img.image_path}" data-index="${idx}">
+            <img src="${img.image_path}" loading="lazy" decoding="async" />
+            <div class="card-meta">${formattedDate}</div>
+          </div>
+        `;
+      });
+
+      if (reset) {
+        heroesGrid.innerHTML = html;
+        document.querySelectorAll('.hero-card img').forEach((img, idx) => {
+          img.addEventListener('click', () => openViewer(idx));
+        });
+      } else {
+        const temp = document.createElement('div');
+        temp.innerHTML = html;
+        while (temp.children.length) {
+          heroesGrid.appendChild(temp.children[0]);
+        }
+        heroesGrid.querySelectorAll('.hero-card').forEach((card, idx) => {
+          card.querySelector('img').addEventListener('click', () => {
+            const index = parseInt(card.dataset.index) || idx;
+            openViewer(index);
+          });
+        });
+      }
+
+      updateLatest(uploadedImages);
+    }
+
+    function updateLatest(images) {
+      const imgEl = latestImg;
+      const metaEl = latestMeta;
+      if (!images || images.length === 0) {
+        imgEl.classList.add('fade-out');
+        setTimeout(() => { imgEl.style.display = 'none'; metaEl.textContent = 'No images uploaded yet.'; }, 300);
+        return;
+      }
+      const latest = images[0];
+      if (imgEl.src && imgEl.src.includes(latest.image_path)) {
+        metaEl.textContent = `Uploaded ${formatMyDate(latest.created_at)}`;
+        return;
+      }
+      imgEl.classList.add('fade-out');
+      setTimeout(() => {
+        imgEl.src = latest.image_path;
+        imgEl.style.display = 'block';
+        metaEl.textContent = `Uploaded ${formatMyDate(latest.created_at)}`;
+        imgEl.classList.remove('fade-out');
+        imgEl.classList.add('fade-in');
+        setTimeout(() => imgEl.classList.remove('fade-in'), 400);
+      }, 300);
+      imgEl.onclick = () => openViewer(0);
+    }
+
+    // ============================================================
+    // SINGLE FILE PICKER – no double clicks
+    // ============================================================
+    let pickerLock = false;
+
+    function openFilePicker() {
+      if (isUploading) {
+        showToast('warning', 'Please wait for current upload to finish.');
+        return;
+      }
+      if (pickerLock) return;
+      pickerLock = true;
+      fileInput.value = ''; // reset to allow re-selection
+      fileInput.click();
+      // Release lock after a short delay (prevents double-tap)
+      setTimeout(() => { pickerLock = false; }, 500);
+    }
+
+    // ---- Attach single click handlers ----
+    selectBtn.addEventListener('click', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      openFilePicker();
+    });
+
+    uploadArea.addEventListener('click', function(e) {
+      if (e.target.closest('#selectImagesBtn')) return;
+      // Allow click only on the upload area itself, not on inner elements
+      if (e.target !== uploadArea && !e.target.closest('.upload-icon') && !e.target.closest('p')) return;
+      openFilePicker();
+    });
+
+    // ---- Drag & drop ----
+    uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+    uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+    uploadArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadArea.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+    });
+
+    // ---- File change handler with safety ----
+    let changeCounter = 0;
+    fileInput.addEventListener('change', function(e) {
+      const files = this.files;
+      if (!files || files.length === 0) {
+        this.value = '';
+        return;
+      }
+      changeCounter++;
+      console.log(`[fileInput] CHANGE #${changeCounter} – ${files.length} files`);
+      handleFiles(files);
+      this.value = '';
+    });
+
+    // ============================================================
+    // PREVIEW & DUPLICATE DETECTION (with safe hashing)
+    // ============================================================
+    async function handleFiles(files) {
+      if (isUploading) {
+        showToast('warning', 'Please wait for current upload to finish.');
+        return;
+      }
+      console.log('[handleFiles] Received', files.length, 'files');
+
+      const validFiles = [];
+      const existingSelectedHashes = new Set(selectedFiles.map(f => f.hash).filter(Boolean));
+
+      // Convert FileList to array
+      const fileArray = Array.from(files);
+
+      for (const file of fileArray) {
+        console.log('[handleFiles] Processing:', file.name, file.type, file.size);
+
+        let hash = null;
+        try {
+          hash = await computeFileHash(file);
+        } catch (err) {
+          console.warn('[handleFiles] Hash computation failed for', file.name, err);
+          hash = null;
+        }
+
+        const ext = '.' + file.name.split('.').pop().toLowerCase();
+        const isAllowed = ['.png','.jpg','.jpeg','.webp'].includes(ext) && ['image/png','image/jpeg','image/webp'].includes(file.type);
+        const isTooLarge = file.size > MAX_FILE_SIZE;
+        const isDuplicateSelected = existingSelectedHashes.has(hash) || (hash && serverHashes.has(hash));
+
+        const url = URL.createObjectURL(file);
+        const preview = {
+          file,
+          url,
+          status: 'ready',
+          info: { name: file.name, size: file.size, type: file.type },
+          hash,
+          imageObj: null
+        };
+
+        if (!isAllowed) {
+          preview.status = 'unsupported';
+          preview.reason = 'Unsupported format';
+          console.log('[handleFiles] Marked as unsupported:', file.name);
+        } else if (isDuplicateSelected) {
+          preview.status = 'duplicate';
+          preview.reason = 'Already uploaded or selected';
+          console.log('[handleFiles] Marked as duplicate:', file.name);
+        } else {
+          if (isTooLarge) {
+            preview.reason = `Large (${(file.size / 1024 / 1024).toFixed(1)} MB) – will compress`;
+          }
+          // Load image for dimensions
+          const img = new Image();
+          img.onload = function() {
+            preview.info.width = this.width;
+            preview.info.height = this.height;
+            preview.imageObj = this;
+            renderPreviews();
+          };
+          img.src = url;
+        }
+        validFiles.push(preview);
+      }
+
+      console.log('[handleFiles] validFiles length:', validFiles.length);
+      selectedFiles = selectedFiles.concat(validFiles);
+      console.log('[handleFiles] selectedFiles now has', selectedFiles.length, 'items');
+      renderPreviews();
+      updateButtons();
+    }
+
+    function renderPreviews() {
+      if (selectedFiles.length === 0) {
+        previewGrid.innerHTML = '';
+        return;
+      }
+      console.log('[renderPreviews] Rendering', selectedFiles.length, 'items');
+      let html = '';
+      selectedFiles.forEach((item, index) => {
+        let statusClass = 'ready';
+        let statusText = '✔ Ready';
+        if (item.status === 'unsupported') {
+          statusClass = 'unsupported';
+          statusText = '❌ Unsupported';
+        } else if (item.status === 'duplicate') {
+          statusClass = 'duplicate';
+          statusText = '⚠ Duplicate';
+        } else if (item.reason && item.reason.includes('Large')) {
+          statusClass = 'too-large';
+          statusText = '⚠ Will Compress';
+        }
+        const dims = item.info.width ? `${item.info.width} × ${item.info.height}` : '';
+        const sizeStr = (item.file.size / 1024 / 1024).toFixed(1) + ' MB';
+        html += `
+          <div class="preview-item" data-index="${index}">
+            <img class="preview-img" src="${item.url}" alt="${item.file.name}" />
+            <button class="remove-btn" data-index="${index}">×</button>
+            <div class="preview-info">
+              <div class="name" title="${item.file.name}">${item.file.name}</div>
+              <div class="details">
+                <span>${item.file.type.split('/')[1].toUpperCase()}</span>
+                <span>${dims}</span>
+                <span>${sizeStr}</span>
+              </div>
+              <div class="status ${statusClass}">${statusText}</div>
+            </div>
+          </div>
+        `;
+      });
+      previewGrid.innerHTML = html;
+      previewGrid.querySelectorAll('.remove-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const idx = parseInt(btn.dataset.index);
+          URL.revokeObjectURL(selectedFiles[idx].url);
+          selectedFiles.splice(idx, 1);
+          renderPreviews();
+          updateButtons();
+        });
+      });
+    }
+
+    function updateButtons() {
+      const hasValid = selectedFiles.some(f => f.status === 'ready' || (f.status !== 'unsupported' && f.status !== 'duplicate'));
+      uploadBtn.disabled = !hasValid || isUploading;
+      clearPreviewBtn.disabled = selectedFiles.length === 0;
+    }
+
+    // ---- Clear preview ----
+    clearPreviewBtn.addEventListener('click', () => {
+      selectedFiles.forEach(item => URL.revokeObjectURL(item.url));
+      selectedFiles = [];
+      renderPreviews();
+      updateButtons();
+      queueContainer.style.display = 'none';
+      summaryCard.style.display = 'none';
+    });
+
+    // ============================================================
+    // UPLOAD QUEUE (BATCH) with button loading state
+    // ============================================================
+    let startTime = 0;
+
+    function setUploadingState(active) {
+      isUploading = active;
+      if (active) {
+        uploadBtn.disabled = true;
+        uploadBtnText.textContent = 'Uploading...';
+        uploadBtnSpinner.style.display = 'inline-block';
+        selectBtn.disabled = true;
+        uploadArea.style.cursor = 'default';
+      } else {
+        uploadBtn.disabled = false;
+        uploadBtnText.textContent = 'Upload All';
+        uploadBtnSpinner.style.display = 'none';
+        selectBtn.disabled = false;
+        uploadArea.style.cursor = 'pointer';
+        // Re-evaluate button state
+        updateButtons();
+      }
+    }
+
+    uploadBtn.addEventListener('click', async () => {
+      if (isUploading) return;
+      startTime = Date.now();
+      await startUpload();
+    });
+
+    async function startUpload() {
+      const toUpload = selectedFiles.filter(f => f.status === 'ready' || (f.status !== 'unsupported' && f.status !== 'duplicate'));
+      if (toUpload.length === 0) return;
+
+      setUploadingState(true);
+      abortController = new AbortController();
+
+      queueContainer.style.display = 'block';
+      queueItems.innerHTML = '';
+      summaryCard.style.display = 'none';
+
+      const queueItemsMap = toUpload.map((item, idx) => {
+        const div = document.createElement('div');
+        div.className = 'queue-item';
+        div.dataset.index = idx;
+        div.innerHTML = `
+          <div class="q-icon">🖼</div>
+          <div class="q-info">
+            <div class="q-name">${item.file.name}</div>
+            <div class="q-status">Waiting...</div>
+          </div>
+          <div class="q-progress"><div class="fill" style="width:0%"></div></div>
+          <div class="q-status-badge waiting">Waiting</div>
+        `;
+        queueItems.appendChild(div);
+        return { element: div, item, status: 'waiting' };
+      });
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.className = 'btn btn-ghost btn-sm';
+      cancelBtn.textContent = 'Cancel';
+      cancelBtn.style.marginLeft = '8px';
+      cancelBtn.onclick = () => {
+        abortController.abort();
+        cancelBtn.disabled = true;
+        cancelBtn.textContent = 'Cancelled';
+        document.querySelectorAll('.queue-item .q-status-badge.waiting, .queue-item .q-status-badge.compressing').forEach(el => {
+          el.textContent = 'Cancelled';
+          el.className = 'q-status-badge failed';
+          const statusEl = el.closest('.queue-item').querySelector('.q-status');
+          if (statusEl) statusEl.textContent = 'Cancelled';
+        });
+        setUploadingState(false);
+      };
+      const header = document.querySelector('.queue-header');
+      header.appendChild(cancelBtn);
+
+      // Compression step
+      const compressedFiles = [];
+      let compressedCount = 0;
+
+      for (const entry of queueItemsMap) {
+        if (abortController.signal.aborted) break;
+        const statusEl = entry.element.querySelector('.q-status');
+        const badgeEl = entry.element.querySelector('.q-status-badge');
+        const progressFill = entry.element.querySelector('.q-progress .fill');
+
+        statusEl.textContent = 'Compressing...';
+        badgeEl.textContent = 'Compressing';
+        badgeEl.className = 'q-status-badge compressing';
+
+        let compressedFile = entry.item.file;
+        let wasCompressed = false;
+        try {
+          const result = await ImageCompressor.compress(entry.item.file, {
+            maxWidth: 800,
+            maxHeight: 800,
+            maxFileSize: MAX_FILE_SIZE,
+            quality: 0.8,
+            format: 'webp',
+            preserveOriginalFormat: false,
+            skipIfSmaller: false,
+            minDimension: 128
+          });
+          if (result) {
+            compressedFile = result;
+            wasCompressed = true;
+            console.log('[Compression] Original:', result.originalSize, 'Compressed:', result.compressedSize, 'Iterations:', result.iterations);
+          }
+        } catch (err) {
+          console.warn('Compression failed, using original:', err);
+        }
+        if (wasCompressed) compressedCount++;
+        compressedFiles.push({ original: entry.item.file, compressed: compressedFile, wasCompressed });
+        progressFill.style.width = '100%';
+        statusEl.textContent = wasCompressed ? 'Compressed' : 'Skipped';
+      }
+
+      if (abortController.signal.aborted) {
+        setUploadingState(false);
+        return;
+      }
+
+      // Upload batch
+      const formData = new FormData();
+      for (const cf of compressedFiles) {
+        formData.append('images', cf.compressed, cf.compressed.name);
+      }
+
+      for (const entry of queueItemsMap) {
+        const statusEl = entry.element.querySelector('.q-status');
+        const badgeEl = entry.element.querySelector('.q-status-badge');
+        statusEl.textContent = 'Uploading...';
+        badgeEl.textContent = 'Uploading';
+        badgeEl.className = 'q-status-badge uploading';
+      }
+
+      const xhr = new XMLHttpRequest();
+      const uploadPromise = new Promise((resolve, reject) => {
+        xhr.open('POST', '/api/warboard/my-hero-images/upload', true);
+        xhr.setRequestHeader('x-csrf-token', csrfToken);
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) {
+            const pct = Math.round((e.loaded / e.total) * 100);
+            queueProgressFill.style.width = pct + '%';
+            queueProgressText.textContent = pct + '%';
+            queueCountText.textContent = `${queueItemsMap.length} / ${queueItemsMap.length}`;
+          }
+        };
+        xhr.onload = () => {
+          if (xhr.status === 200) {
+            try {
+              const data = JSON.parse(xhr.responseText);
+              resolve(data);
+            } catch (e) {
+              reject(new Error('Invalid response'));
+            }
+          } else {
+            reject(new Error(`HTTP ${xhr.status}`));
+          }
+        };
+        xhr.onerror = () => reject(new Error('Network error'));
+        abortController.signal.addEventListener('abort', () => {
+          xhr.abort();
+          reject(new Error('Cancelled'));
+        });
+        xhr.send(formData);
+      });
+
+      let responseData;
+      try {
+        responseData = await uploadPromise;
+      } catch (err) {
+        if (err.message === 'Cancelled') {
+          for (const entry of queueItemsMap) {
+            const statusEl = entry.element.querySelector('.q-status');
+            const badgeEl = entry.element.querySelector('.q-status-badge');
+            statusEl.textContent = 'Cancelled';
+            badgeEl.textContent = 'Cancelled';
+            badgeEl.className = 'q-status-badge failed';
+          }
+        } else {
+          for (const entry of queueItemsMap) {
+            const statusEl = entry.element.querySelector('.q-status');
+            const badgeEl = entry.element.querySelector('.q-status-badge');
+            statusEl.textContent = 'Failed';
+            badgeEl.textContent = 'Failed';
+            badgeEl.className = 'q-status-badge failed';
+          }
+          showToast('error', 'Upload failed: ' + err.message);
+        }
+        setUploadingState(false);
+        return;
+      }
+
+      const { results, uploaded, duplicates, failed } = responseData;
+
+      for (let i = 0; i < queueItemsMap.length; i++) {
+        const entry = queueItemsMap[i];
+        const result = results[i] || { status: 'failed', error: 'No result' };
+        const statusEl = entry.element.querySelector('.q-status');
+        const badgeEl = entry.element.querySelector('.q-status-badge');
+        const progressFill = entry.element.querySelector('.q-progress .fill');
+        progressFill.style.width = '100%';
+
+        if (result.status === 'uploaded') {
+          statusEl.textContent = 'Completed';
+          badgeEl.textContent = 'Completed';
+          badgeEl.className = 'q-status-badge completed';
+          if (entry.item.hash) serverHashes.add(entry.item.hash);
+        } else if (result.status === 'duplicate') {
+          statusEl.textContent = 'Duplicate';
+          badgeEl.textContent = 'Duplicate';
+          badgeEl.className = 'q-status-badge duplicate';
+        } else {
+          statusEl.textContent = 'Failed';
+          badgeEl.textContent = 'Failed';
+          badgeEl.className = 'q-status-badge failed';
+        }
+      }
+
+      queueProgressFill.style.width = '100%';
+      queueProgressText.textContent = '100%';
+      queueCountText.textContent = `${queueItemsMap.length} / ${queueItemsMap.length}`;
+
+      const perFileResults = [];
+      for (let i = 0; i < queueItemsMap.length; i++) {
+        const entry = queueItemsMap[i];
+        const result = results[i] || { status: 'failed', error: 'No result' };
+        perFileResults.push({
+          name: entry.item.file.name,
+          status: result.status === 'uploaded' ? 'completed' : result.status,
+          reason: result.error || ''
+        });
+      }
+
+      const elapsed = ((Date.now() - startTime) / 1000).toFixed(2);
+      showSummary(perFileResults, queueItemsMap.length, uploaded, failed, duplicates, compressedCount, elapsed);
+
+      // Clean up after upload
+      if (cancelBtn.parentNode) cancelBtn.remove();
+      queueContainer.style.display = 'none';
+      // Clear preview and selected files
+      selectedFiles.forEach(item => URL.revokeObjectURL(item.url));
+      selectedFiles = [];
+      renderPreviews();
+      updateButtons();
+      setUploadingState(false);
+      fetchGallery(true);
+    }
+
+    // ============================================================
+    // SUMMARY CARD
+    // ============================================================
+    function showSummary(results, total, completed, failed, duplicates, compressedCount, elapsed) {
+      summaryStats.innerHTML = `
+        <div class="stat"><div class="number">${completed}</div><div class="label">Uploaded</div></div>
+        ${duplicates > 0 ? `<div class="stat"><div class="number">${duplicates}</div><div class="label">Duplicates</div></div>` : ''}
+        ${failed > 0 ? `<div class="stat"><div class="number">${failed}</div><div class="label">Failed</div></div>` : ''}
+        <div class="stat"><div class="number">${compressedCount}</div><div class="label">Compressed</div></div>
+        <div class="stat"><div class="number">${elapsed}s</div><div class="label">Time</div></div>
+      `;
+      let resultHtml = '';
+      results.forEach(r => {
+        const icon = r.status === 'completed' ? '✅' : (r.status === 'duplicate' ? '⚠️' : '❌');
+        const extra = r.status === 'completed' ? 'Uploaded' : (r.status === 'duplicate' ? 'Duplicate' : r.reason);
+        resultHtml += `<div class="result-line"><span class="icon">${icon}</span> ${r.name} — ${extra}</div>`;
+      });
+      summaryResults.innerHTML = resultHtml;
+      summaryTime.textContent = `⏱️ Processing Time: ${elapsed} seconds`;
+      summaryCard.style.display = 'block';
+    }
+
+    closeSummaryBtn.addEventListener('click', () => summaryCard.style.display = 'none');
+
+    // ============================================================
+    // INFINITE SCROLL
+    // ============================================================
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting && hasMore && !isLoadingGallery) {
+          fetchGallery(false);
+        }
+      });
+    });
+    observer.observe(loadMoreTrigger);
+
+    // ============================================================
+    // FULL-SCREEN VIEWER (adapted from player_heroes)
+    // ============================================================
+    const viewer = document.getElementById('fullscreenViewer');
+    const viewerImg = document.getElementById('viewerImg');
+    const viewerImgWrap = document.getElementById('viewerImgWrap');
+    const viewerLoading = document.getElementById('viewerLoading');
+    const viewerCounter = document.getElementById('fsCounter');
+    const viewerInfoDate = document.getElementById('infoDate');
+    const thumbsContainer = document.getElementById('viewerThumbs');
+    const zoomLevelEl = document.getElementById('zoomLevel');
+
+    let viewerImages = [];
+    let currentViewerIndex = 0;
+    let viewerZoom = 1;
+    let viewerPanX = 0, viewerPanY = 0;
+    let isDragging = false;
+    let dragStartX = 0, dragStartY = 0;
+    let lastPanX = 0, lastPanY = 0;
+    let touchStartDist = 0;
+    let startZoom = 1;
+    const ZOOM_LEVELS = [1, 2, 4];
+
+    function openViewer(index) {
+      if (uploadedImages.length === 0) return;
+      viewerImages = uploadedImages.map(img => img.image_path);
+      currentViewerIndex = Math.min(index, uploadedImages.length - 1);
+      viewer.classList.remove('closing');
+      viewer.classList.add('open');
+      document.body.style.overflow = 'hidden';
+      preloadAndShow(currentViewerIndex);
+      buildThumbnails();
+      updateInfoPanel(currentViewerIndex);
+      updateNavButtons();
+      resetViewerTransform();
+    }
+
+    function closeViewer() {
+      viewer.classList.add('closing');
+      setTimeout(() => {
+        viewer.classList.remove('open', 'closing');
+        document.body.style.overflow = '';
+        viewerLoading.classList.remove('active');
+      }, 300);
+    }
+
+    function preloadAndShow(index) {
+      if (index < 0 || index >= uploadedImages.length) return;
+      const imgData = uploadedImages[index];
+      viewerLoading.classList.add('active');
+      const preloader = new Image();
+      preloader.onload = function() {
+        viewerImg.src = preloader.src;
+        viewerLoading.classList.remove('active');
+        resetViewerTransform();
+        viewerCounter.textContent = `Image ${index+1} / ${uploadedImages.length}`;
+        updateInfoPanel(index);
+        document.querySelectorAll('.viewer-thumbs .thumb').forEach((el, i) => {
+          el.classList.toggle('active', i === index);
+        });
+        const thumbEl = document.querySelector('.viewer-thumbs .thumb.active');
+        if (thumbEl) thumbEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        updateNavButtons();
+        for (let i = -2; i <= 2; i++) {
+          if (i !== 0) preloadImage(index + i);
+        }
+        updateCursor();
+      };
+      preloader.onerror = function() {
+        viewerLoading.classList.remove('active');
+        showToast('warning', 'Failed to load image.');
+      };
+      preloader.src = imgData.image_path;
+    }
+
+    function preloadImage(index) {
+      if (index < 0 || index >= uploadedImages.length) return;
+      const img = new Image();
+      img.src = uploadedImages[index].image_path;
+    }
+
+    function loadViewerImage(index) {
+      currentViewerIndex = index;
+      preloadAndShow(index);
+    }
+
+    function updateInfoPanel(index) {
+      const imgData = uploadedImages[index];
+      if (!imgData) return;
+      document.getElementById('infoPlayerName').textContent = 'You';
+      viewerInfoDate.textContent = formatMyDate(imgData.created_at);
+    }
+
+    function updateNavButtons() {
+      document.getElementById('fsPrev').disabled = uploadedImages.length <= 1 || currentViewerIndex === 0;
+      document.getElementById('fsNext').disabled = uploadedImages.length <= 1 || currentViewerIndex === uploadedImages.length - 1;
+    }
+
+    function buildThumbnails() {
+      thumbsContainer.innerHTML = '';
+      uploadedImages.forEach((img, idx) => {
+        const thumb = document.createElement('div');
+        thumb.className = 'thumb' + (idx === currentViewerIndex ? ' active' : '');
+        const thumbImg = document.createElement('img');
+        thumbImg.src = img.image_path;
+        thumbImg.loading = 'lazy';
+        thumb.appendChild(thumbImg);
+        thumb.addEventListener('click', () => {
+          currentViewerIndex = idx;
+          loadViewerImage(idx);
+        });
+        thumbsContainer.appendChild(thumb);
+      });
+    }
+
+    function goPrev() {
+      if (currentViewerIndex > 0) {
+        currentViewerIndex--;
+        loadViewerImage(currentViewerIndex);
+      }
+    }
+    function goNext() {
+      if (currentViewerIndex < uploadedImages.length - 1) {
+        currentViewerIndex++;
+        loadViewerImage(currentViewerIndex);
+      }
+    }
+
+    // ---- Zoom & Pan ----
+    function clampPan() {
+      if (!viewerImg.complete || viewerImg.naturalWidth === 0) return;
+      const naturalWidth = viewerImg.offsetWidth;
+      const naturalHeight = viewerImg.offsetHeight;
+      const sw = naturalWidth * viewerZoom;
+      const sh = naturalHeight * viewerZoom;
+      const wrapRect = viewerImgWrap.getBoundingClientRect();
+      const cw = wrapRect.width;
+      const ch = wrapRect.height;
+      if (sw > cw) {
+        const maxX = (sw - cw) / 2;
+        viewerPanX = Math.max(-maxX, Math.min(maxX, viewerPanX));
+      } else {
+        viewerPanX = 0;
+      }
+      if (sh > ch) {
+        const maxY = (sh - ch) / 2;
+        viewerPanY = Math.max(-maxY, Math.min(maxY, viewerPanY));
+      } else {
+        viewerPanY = 0;
+      }
+    }
+
+    function updateViewerTransform() {
+      viewerImg.style.transform = `translate(${viewerPanX}px, ${viewerPanY}px) scale(${viewerZoom})`;
+      zoomLevelEl.textContent = Math.round(viewerZoom * 100) + '%';
+      updateCursor();
+    }
+
+    function updateCursor() {
+      viewerImg.classList.remove('zoom-in-cursor', 'zoom-out-cursor', 'grab-cursor', 'dragging');
+      if (isDragging) {
+        viewerImg.classList.add('dragging');
+      } else if (viewerZoom > 1.05) {
+        viewerImg.classList.add('zoom-out-cursor');
+      } else if (viewerZoom < 0.95) {
+        viewerImg.classList.add('zoom-in-cursor');
+      } else {
+        viewerImg.classList.add('grab-cursor');
+      }
+    }
+
+    function resetViewerTransform() {
+      viewerZoom = 1;
+      viewerPanX = 0;
+      viewerPanY = 0;
+      clampPan();
+      updateViewerTransform();
+    }
+
+    function zoomIn() {
+      viewerZoom = Math.min(viewerZoom * 1.3, 10);
+      clampPan();
+      updateViewerTransform();
+    }
+    function zoomOut() {
+      viewerZoom = Math.max(viewerZoom / 1.3, 0.5);
+      clampPan();
+      updateViewerTransform();
+    }
+    function resetZoom() { resetViewerTransform(); }
+
+    function onDoubleTap() {
+      let nextZoom = 1;
+      for (const level of ZOOM_LEVELS) {
+        if (viewerZoom < level - 0.01) {
+          nextZoom = level;
+          break;
+        }
+      }
+      viewerZoom = Math.min(nextZoom, 10);
+      clampPan();
+      updateViewerTransform();
+    }
+
+    // ---- Drag ----
+    function startPan(e) {
+      if (viewerZoom <= 1.01) return;
+      isDragging = true;
+      const pos = getEventPos(e);
+      dragStartX = pos.x; dragStartY = pos.y;
+      lastPanX = viewerPanX; lastPanY = viewerPanY;
+      e.preventDefault();
+    }
+    function movePan(e) {
+      if (!isDragging) return;
+      const pos = getEventPos(e);
+      const dx = pos.x - dragStartX;
+      const dy = pos.y - dragStartY;
+      viewerPanX = lastPanX + dx;
+      viewerPanY = lastPanY + dy;
+      clampPan();
+      updateViewerTransform();
+      e.preventDefault();
+    }
+    function endPan() {
+      isDragging = false;
+      updateCursor();
+    }
+    function getEventPos(e) {
+      if (e.touches && e.touches.length > 0) {
+        return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+      return { x: e.clientX, y: e.clientY };
+    }
+
+    // ---- Wheel ----
+    function onWheel(e) {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.1 : 0.1;
+      viewerZoom = Math.min(Math.max(viewerZoom + delta, 0.5), 10);
+      clampPan();
+      updateViewerTransform();
+    }
+
+    // ---- Touch pinch ----
+    function onTouchStart(e) {
+      if (e.touches.length === 2) {
+        const t = e.touches;
+        touchStartDist = Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+        startZoom = viewerZoom;
+      }
+    }
+    function onTouchMove(e) {
+      if (e.touches.length === 2) {
+        const t = e.touches;
+        const dist = Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+        if (touchStartDist > 0 && dist > 0) {
+          const scale = dist / touchStartDist;
+          viewerZoom = Math.min(Math.max(startZoom * scale, 0.5), 10);
+          clampPan();
+          updateViewerTransform();
+          e.preventDefault();
+        }
+      }
+    }
+
+    // ---- Swipe ----
+    let touchStartX = 0, touchStartY = 0;
+    function onTouchStartSwipe(e) {
+      if (e.touches.length === 1 && viewerZoom <= 1.01) {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }
+    }
+    function onTouchEndSwipe(e) {
+      if (e.changedTouches.length === 1 && viewerZoom <= 1.01) {
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+          if (dx > 0) goPrev();
+          else goNext();
+        }
+      }
+    }
+
+    // ---- Fullscreen & Download ----
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    function downloadCurrent() {
+      const imgData = uploadedImages[currentViewerIndex];
+      if (!imgData) return;
+      const link = document.createElement('a');
+      link.href = imgData.image_path;
+      link.download = imgData.image_path.split('/').pop();
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // ---- Keyboard shortcuts ----
+    document.addEventListener('keydown', (e) => {
+      if (!viewer.classList.contains('open')) return;
+      switch (e.key) {
+        case 'Escape': closeViewer(); e.preventDefault(); break;
+        case 'ArrowLeft': case 'a': case 'A': goPrev(); e.preventDefault(); break;
+        case 'ArrowRight': case 'd': case 'D': goNext(); e.preventDefault(); break;
+        case '+': zoomIn(); e.preventDefault(); break;
+        case '-': zoomOut(); e.preventDefault(); break;
+        case '0': resetZoom(); e.preventDefault(); break;
+        case 'f': case 'F': toggleFullscreen(); e.preventDefault(); break;
+      }
+    });
+
+    // ---- Event listeners ----
+    document.getElementById('fsClose').addEventListener('click', closeViewer);
+    document.getElementById('fsPrev').addEventListener('click', goPrev);
+    document.getElementById('fsNext').addEventListener('click', goNext);
+    document.getElementById('zoomInBtn').addEventListener('click', zoomIn);
+    document.getElementById('zoomOutBtn').addEventListener('click', zoomOut);
+    document.getElementById('zoomResetBtn').addEventListener('click', resetZoom);
+    document.getElementById('fullscreenBtn').addEventListener('click', toggleFullscreen);
+    document.getElementById('downloadBtn').addEventListener('click', downloadCurrent);
+
+    viewerImg.addEventListener('mousedown', startPan);
+    document.addEventListener('mousemove', movePan);
+    document.addEventListener('mouseup', endPan);
+    viewerImg.addEventListener('wheel', onWheel, { passive: false });
+    viewerImg.addEventListener('dblclick', onDoubleTap);
+
+    viewerImg.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        if (viewerZoom <= 1.01) {
+          onTouchStartSwipe(e);
+        } else {
+          startPan(e);
+        }
+      }
+      onTouchStart(e);
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 1 && viewerZoom > 1.01) {
+        movePan(e);
+      }
+      onTouchMove(e);
+    }, { passive: false });
+    document.addEventListener('touchend', (e) => {
+      if (viewerZoom <= 1.01) {
+        onTouchEndSwipe(e);
+      }
+      if (isDragging) endPan();
+    });
+
+    viewer.addEventListener('click', (e) => {
+      if (e.target === viewer) closeViewer();
+    });
+
+    const resizeObserver = new ResizeObserver(() => {
+      if (viewer.classList.contains('open')) clampPan();
+    });
+    resizeObserver.observe(viewerImgWrap);
+
+    // ============================================================
+    // INIT
+    // ============================================================
+    fetchServerHashes().then(() => {
+      fetchGallery(true);
+    }).catch(e => {
+      console.error('Init error:', e);
+      showToast('error', 'Failed to initialize page: ' + e.message);
+    });
+
+    if (typeof io !== 'undefined') {
+      const socket = io();
+      socket.on('warboard:building_updated', () => fetchGallery(true));
+      socket.on('warboard:hero_uploaded', () => fetchGallery(true));
+    }
+
+    window.addEventListener('beforeunload', () => {
+      selectedFiles.forEach(item => URL.revokeObjectURL(item.url));
+    });
+  </script>
+</body>
+</html>

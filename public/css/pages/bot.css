@@ -1,0 +1,684 @@
+/* ============================================================
+   Bot Page – DM Manager (Glassmorphism + Global Dropdown)
+   ============================================================ */
+
+/* ── Reset overflow ── */
+.dm-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  align-items: start;
+  max-width: 100%;
+}
+
+.dm-card {
+  background: var(--glass);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  padding: 24px;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.dm-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 48px rgba(88, 101, 242, 0.15);
+}
+
+.dm-card-header {
+  margin-bottom: 20px;
+}
+
+.dm-card-header h3 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin: 0 0 4px 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-primary);
+}
+
+.dm-card-header h3 i {
+  color: var(--accent-blurple);
+}
+
+.dm-card-subtitle {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+/* ── Segmented Control ── */
+.dm-segmented-control {
+  display: flex;
+  background: var(--bg-2);
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 20px;
+  border: 1px solid var(--glass-border);
+  overflow: hidden;
+  position: relative;
+}
+
+.seg-option {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 0;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.2s, box-shadow 0.2s;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  position: relative;
+  user-select: none;
+  z-index: 2;
+}
+
+.seg-option input[type="radio"] {
+  display: none;
+}
+
+.seg-option span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.seg-option.active {
+  background: linear-gradient(135deg, var(--accent-blurple), var(--accent-purple));
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(88, 101, 242, 0.4);
+}
+
+.seg-option:not(.active):hover {
+  background: var(--glass-strong);
+}
+
+/* ── Inputs & Fields ── */
+.dm-field {
+  margin-bottom: 20px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.dm-field label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.dm-field label i {
+  color: var(--accent-cyan);
+}
+
+.dm-input,
+.dm-select {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  height: 52px;
+  padding: 0 16px;
+  background: var(--bg-2);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  transition: border 0.2s, box-shadow 0.2s;
+  font-family: var(--font-body);
+  box-sizing: border-box !important;
+}
+
+.dm-input:focus,
+.dm-select:focus {
+  outline: none;
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 0 3px rgba(79, 209, 255, 0.2);
+}
+
+.dm-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
+.dm-field-hint {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* ── Global Dropdown wrapper ── */
+.dm-dropdown-wrapper {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.dm-dropdown-wrapper .hc-dropdown {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+/* ── Checkboxes (cards) ── */
+.dm-checkbox-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.dm-checkbox-card {
+  background: var(--bg-2);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  padding: 12px 16px;
+  transition: border-color 0.2s, background 0.2s;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.dm-checkbox-card:hover {
+  background: var(--glass-strong);
+  border-color: var(--accent-cyan);
+}
+
+.dm-checkbox-card label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+
+.dm-checkbox-card input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent-blurple);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.dm-checkbox-card input[type="checkbox"]:checked + span {
+  color: var(--accent-cyan);
+}
+
+/* ── Collapsible Advanced ── */
+.dm-collapsible {
+  border-top: 1px solid var(--glass-border);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+
+.dm-collapsible-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  user-select: none;
+  transition: color 0.15s;
+}
+
+.dm-collapsible-header:hover {
+  color: var(--text-primary);
+}
+
+.dm-collapsible-header i {
+  transition: transform 0.25s ease;
+}
+
+.dm-collapsible-body {
+  overflow: hidden;
+  max-height: 0;
+  opacity: 0;
+  transition: max-height 0.3s ease, opacity 0.3s ease, margin 0.3s ease;
+  margin-top: 0;
+}
+
+.dm-collapsible-body.open {
+  max-height: 600px;
+  opacity: 1;
+  margin-top: 16px;
+}
+
+/* ── Action Buttons ── */
+.dm-action-button {
+  margin-top: 16px;
+}
+
+.btn-block {
+  width: 100%;
+  height: 56px;
+  font-size: 1rem;
+  font-weight: 700;
+  border-radius: 12px;
+}
+
+.btn-block i {
+  margin-right: 8px;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent-blurple), var(--accent-purple));
+  border: none;
+  color: #fff;
+  box-shadow: 0 8px 24px -8px rgba(88, 101, 242, 0.5);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 32px -8px rgba(88, 101, 242, 0.7);
+}
+
+.btn-primary:active {
+  transform: translateY(1px);
+}
+
+.btn-primary:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-ghost {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  color: var(--text-primary);
+  height: 44px;
+}
+
+.btn-ghost:hover {
+  background: var(--glass-strong);
+}
+
+.btn-danger {
+  background: rgba(255, 107, 107, 0.12);
+  color: var(--danger);
+  border: 1px solid rgba(255, 107, 107, 0.3);
+}
+
+.btn-danger:hover {
+  background: rgba(255, 107, 107, 0.2);
+}
+
+.btn-sm {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 0.85rem;
+}
+
+/* ── Preview Panel ── */
+.dm-preview-panel {
+  margin-top: 12px;
+  background: var(--bg-2);
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.dm-preview-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--glass-strong);
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.dm-preview-recipient {
+  font-weight: 600;
+  color: var(--accent-cyan);
+}
+
+.dm-preview-content {
+  padding: 12px 16px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.dm-preview-message {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.dm-preview-message:last-child {
+  border-bottom: none;
+}
+
+.dm-preview-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.dm-preview-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--glass-border);
+}
+
+.dm-preview-username {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.dm-preview-userid {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.dm-preview-text {
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  padding-left: 38px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.dm-preview-meta {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  padding-left: 38px;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+}
+
+.dm-preview-empty {
+  color: var(--text-muted);
+  font-style: italic;
+  padding: 12px 0;
+  text-align: center;
+}
+
+/* ── Warning Card ── */
+.dm-warning-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  background: rgba(245, 158, 11, 0.08);
+  border-left: 4px solid var(--accent-amber);
+  border-radius: 12px;
+  margin-bottom: 20px;
+  color: var(--text-primary);
+}
+
+.dm-warning-card i {
+  color: var(--accent-amber);
+  font-size: 1.3rem;
+  flex-shrink: 0;
+}
+
+.dm-warning-card span {
+  font-size: 0.9rem;
+}
+
+/* ── Progress Panel ── */
+.dm-progress-panel {
+  margin-top: 16px;
+  background: var(--bg-2);
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  padding: 16px;
+  display: none;
+}
+
+.dm-progress-panel.visible {
+  display: block;
+  animation: fadeSlideUp 0.3s ease;
+}
+
+.dm-progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  margin-bottom: 10px;
+  color: var(--text-muted);
+}
+
+.dm-progress-percent {
+  color: var(--accent-cyan);
+  font-family: var(--font-mono);
+}
+
+.dm-progress-bar {
+  width: 100%;
+  height: 8px;
+  background: var(--glass);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.dm-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent-blurple), var(--accent-cyan));
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+.dm-progress-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.dm-stat {
+  background: var(--glass);
+  border-radius: 10px;
+  padding: 8px 12px;
+  text-align: center;
+}
+
+.dm-stat-label {
+  display: block;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.dm-stat-value {
+  display: block;
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+}
+
+.dm-terminal-log {
+  max-height: 160px;
+  overflow-y: auto;
+  background: var(--bg-1);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  border: 1px solid var(--glass-border);
+  margin-top: 8px;
+}
+
+.dm-log-entry {
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--text-muted);
+}
+
+.dm-log-entry:last-child {
+  border-bottom: none;
+}
+
+.dm-log-time {
+  color: var(--text-muted);
+  flex-shrink: 0;
+  font-size: 0.7rem;
+}
+
+.dm-log-ok {
+  color: var(--success);
+}
+
+.dm-log-fail {
+  color: var(--danger);
+}
+
+.dm-log-skip {
+  color: var(--accent-amber);
+}
+
+.dm-progress-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  justify-content: flex-end;
+}
+
+/* ── Guild Member Preview Card ── */
+.dm-member-preview {
+  margin: 12px 0 16px 0;
+  padding: 16px;
+  background: var(--glass);
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  display: none;
+}
+
+.dm-member-preview.visible {
+  display: block;
+}
+
+.dm-member-preview .preview-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.dm-member-preview .preview-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--glass-border);
+}
+
+.dm-member-preview .preview-info {
+  flex: 1;
+}
+
+.dm-member-preview .preview-name {
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.dm-member-preview .preview-discord-id {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.dm-member-preview .preview-stats {
+  display: flex;
+  gap: 16px;
+  margin-top: 8px;
+  font-size: 0.85rem;
+}
+
+.dm-member-preview .preview-stats span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dm-member-preview .preview-stats i {
+  color: var(--accent-cyan);
+}
+
+/* ── Animations ── */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── Responsive ── */
+@media (max-width: 900px) {
+  .dm-grid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .dm-checkbox-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .dm-card {
+    padding: 16px;
+  }
+
+  .dm-checkbox-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dm-progress-stats {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .dm-segmented-control {
+    flex-direction: row;
+  }
+
+  .seg-option {
+    padding: 8px 0;
+    font-size: 0.8rem;
+  }
+
+  .dm-input,
+  .dm-select {
+    height: 48px;
+  }
+
+  .btn-block {
+    height: 48px;
+  }
+
+  .dm-member-preview .preview-row {
+    flex-wrap: wrap;
+  }
+}

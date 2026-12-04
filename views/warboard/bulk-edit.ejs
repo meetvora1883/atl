@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include('../partials/head', { title: 'Bulk Edit Might · HyperCity Warboard' }) %>
+    <style>
+        /* ============================================================
+           GLOBAL OVERRIDES (including dropdown z-index fix)
+           ============================================================ */
+        .hc-modal-overlay {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.72);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            z-index: 999999;
+        }
+        .hc-modal-overlay.open {
+            display: flex !important;
+        }
+        .hc-modal-box {
+            width: min(520px, 92vw);
+            max-height: 90vh;
+            overflow: auto;
+            background: var(--bg-2);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+        }
+
+        .hc-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 22px;
+            border-bottom: 1px solid var(--glass-border);
+        }
+        .hc-modal-header h3 { margin: 0; font-size: 1.05rem; font-family: var(--font-display); }
+        .hc-modal-body { padding: 22px; }
+        .hc-modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            padding: 18px 22px;
+            border-top: 1px solid var(--glass-border);
+        }
+        .hc-modal-close {
+            width: 38px; height: 38px;
+            border: none; border-radius: 10px;
+            background: transparent; color: var(--text-muted);
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: 0.2s; font-size: 1.2rem;
+        }
+        .hc-modal-close:hover { background: var(--glass); color: #fff; }
+
+        /* ---- Dropdown z-index fix ---- */
+        .hc-dropdown-panel {
+            z-index: 999999 !important;
+        }
+        .bem-toolbar {
+            position: relative;
+            z-index: 5000;
+            overflow: visible !important;
+        }
+        .bem-data-card,
+        .bem-mobile-list-wrap,
+        .bem-mobile-list {
+            position: relative;
+            z-index: 1;
+        }
+        .hc-dropdown {
+            position: relative;
+            z-index: 6000;
+        }
+
+        .bem-toolbar, .glass.card { overflow: visible !important; }
+
+        /* ============================================================
+           BULK EDIT MIGHT – page‑specific styles
+           ============================================================ */
+        .bulk-edit-page .bem-page-header { align-items: flex-end; flex-wrap: wrap; gap: 12px; }
+        .bulk-edit-page .bem-title { font-size: 1.5rem; margin: 0 0 4px; }
+        .bulk-edit-page .bem-subtitle { margin: 0; font-size: 0.9rem; }
+
+        .bulk-edit-page .bem-toolbar { margin-bottom: 18px; padding: 16px; }
+        .bulk-edit-page .bem-toolbar-row {
+            display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+        }
+        .bulk-edit-page .bem-toolbar-actions {
+            display: flex; align-items: center; gap: 12px; margin-left: auto;
+        }
+        .bulk-edit-page .bem-toggle-group {
+            display: flex; align-items: center; gap: 16px;
+            font-size: 0.8rem; color: var(--text-muted);
+        }
+        .bulk-edit-page .bem-toggle-group label {
+            display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none;
+        }
+        .bulk-edit-page .bem-toggle-group input[type="checkbox"] {
+            accent-color: var(--accent-blurple);
+            width: 16px; height: 16px; margin: 0; cursor: pointer;
+        }
+
+        .bulk-edit-page .bem-search-wrap {
+            flex: 1; min-width: 180px;
+            display: flex; align-items: center; gap: 10px;
+            padding: 8px 14px; border-radius: var(--radius-sm);
+            background: var(--glass); border: 1px solid var(--glass-border);
+        }
+        .bulk-edit-page .bem-search-wrap i { color: var(--text-muted); }
+        .bulk-edit-page .bem-search-wrap input {
+            flex: 1; border: none; outline: none; background: transparent;
+            color: var(--text-primary); font-family: var(--font-body); font-size: 0.88rem;
+        }
+        .bulk-edit-page .bem-search-wrap input::placeholder { color: var(--text-muted); }
+
+        .bulk-edit-page .hc-dropdown { min-width: 120px; max-width: 180px; }
+        .bulk-edit-page .hc-dropdown-label { padding: 6px 12px; font-size: 0.85rem; }
+
+        .bulk-edit-page .bem-data-card { padding: 0; overflow: hidden; }
+
+        .bulk-edit-page .bem-skeleton-wrap {
+            padding: 16px 20px; display: flex; flex-direction: column; gap: 12px;
+        }
+        .bulk-edit-page .bem-skeleton-row { display: flex; align-items: center; gap: 16px; }
+        .bulk-edit-page .bem-sk-avatar { width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; }
+        .bulk-edit-page .bem-sk-line { height: 14px; border-radius: 6px; }
+
+        .bulk-edit-page .bem-empty-state {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; padding: 70px 24px; gap: 6px;
+        }
+        .bulk-edit-page .bem-empty-state i { font-size: 2.4rem; color: var(--text-muted); margin-bottom: 10px; }
+        .bulk-edit-page .bem-empty-state h3 { margin: 0; font-size: 1.05rem; }
+        .bulk-edit-page .bem-empty-state .btn { margin-top: 14px; }
+
+        /* Desktop table */
+        .bulk-edit-page .bem-table-wrap { overflow-x: auto; padding: 0 20px 12px; }
+        .bulk-edit-page .bem-table { width: 100%; border-collapse: collapse; }
+        .bulk-edit-page .bem-table th {
+            text-align: left; padding: 8px 10px;
+            color: var(--text-muted); font-weight: 500; font-size: 0.72rem;
+            text-transform: uppercase; letter-spacing: 0.06em;
+            border-bottom: 1px solid var(--glass-border);
+        }
+        .bulk-edit-page .bem-table td {
+            padding: 8px 10px; border-bottom: 1px solid var(--glass-border);
+            font-size: 0.87rem; vertical-align: middle;
+        }
+        .bulk-edit-page .bem-table tr.bem-row-dirty td:first-child {
+            box-shadow: inset 3px 0 0 var(--accent-amber);
+        }
+        .bulk-edit-page .bem-table tr.bem-row-dirty {
+            background: rgba(255, 180, 84, 0.05);
+        }
+
+        .bulk-edit-page .bem-player-cell {
+            display: flex; align-items: center; gap: 10px; max-width: 220px;
+        }
+        .bulk-edit-page .bem-player-avatar {
+            width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
+            object-fit: cover; overflow: hidden;
+            background: linear-gradient(135deg, var(--accent-blurple), var(--accent-pink));
+            display: flex; align-items: center; justify-content: center;
+            font-family: var(--font-display); font-weight: 700; font-size: 0.85rem; color: #fff;
+        }
+        .bulk-edit-page .bem-player-avatar img,
+        .bulk-edit-page .bem-mrow-avatar img {
+            width: 100%; height: 100%; border-radius: 50%; object-fit: cover;
+        }
+        .bulk-edit-page .bem-player-name {
+            overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+            max-width: 160px; font-weight: 600; font-size: 0.95rem; display: block;
+        }
+        .bulk-edit-page .bem-player-sub {
+            font-size: 0.7rem; color: var(--text-muted);
+            font-family: var(--font-body);
+            overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 160px;
+        }
+        .bulk-edit-page .bem-player-sub .type-badge {
+            display: inline-block;
+            background: var(--glass-strong);
+            border-radius: 4px;
+            padding: 0 6px;
+            font-size: 0.65rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-right: 4px;
+        }
+        .bulk-edit-page .bem-status-pill {
+            display: inline-flex; align-items: center; gap: 6px;
+            font-size: 0.8rem; font-weight: 500;
+        }
+        .bulk-edit-page .bem-status-dot {
+            width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+        }
+        .bulk-edit-page .bem-status-dot.garrisoned {
+            background: var(--accent-green); box-shadow: 0 0 6px var(--accent-green);
+        }
+        .bulk-edit-page .bem-status-dot.ungarrisoned {
+            background: var(--accent-amber); box-shadow: 0 0 6px var(--accent-amber);
+        }
+
+        /* Might input with original value display */
+        .bulk-edit-page .bem-might-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .bulk-edit-page .bem-might-input {
+            width: 140px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            border: 1px solid var(--glass-border);
+            background: rgba(255,255,255,0.04);
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            font-size: 0.88rem;
+            text-align: right;
+            transition: border-color 0.15s;
+            -moz-appearance: textfield;
+            appearance: textfield;
+        }
+        .bulk-edit-page .bem-might-input::-webkit-outer-spin-button,
+        .bulk-edit-page .bem-might-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .bulk-edit-page .bem-might-input:focus {
+            outline: 2px solid var(--accent-cyan);
+            outline-offset: 1px;
+        }
+        .bulk-edit-page .bem-might-input.invalid {
+            border-color: var(--danger);
+            outline: 2px solid rgba(255,107,107,0.4);
+        }
+        .bulk-edit-page .bem-original-might {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            white-space: nowrap;
+        }
+        .bulk-edit-page .bem-original-might::before {
+            content: '→ ';
+        }
+
+        .bulk-edit-page .bem-action-cell {
+            display: flex; align-items: center; gap: 6px; justify-content: flex-end;
+        }
+        .bulk-edit-page .bem-save-btn {
+            background: var(--accent-blurple); color: #fff;
+            border: none; border-radius: 6px;
+            padding: 4px 12px; font-size: 0.75rem; font-weight: 600;
+            cursor: pointer;
+            display: inline-flex; align-items: center; gap: 4px;
+            transition: background 0.15s, transform 0.1s; line-height: 1.5;
+        }
+        .bulk-edit-page .bem-save-btn:hover { background: var(--accent-purple); }
+        .bulk-edit-page .bem-save-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .bulk-edit-page .bem-save-btn .spinner {
+            display: inline-block; width: 14px; height: 14px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .bulk-edit-page .bem-save-btn.saved { background: var(--accent-green); }
+        .bulk-edit-page .bem-save-btn.saved .bi { font-size: 1rem; }
+
+        /* Undo button styling */
+        .bulk-edit-page .bem-undo-btn {
+            background: rgba(255,180,84,0.15);
+            border: 1px solid rgba(255,180,84,0.3);
+            border-radius: 6px;
+            color: var(--accent-amber);
+            padding: 4px 10px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .bulk-edit-page .bem-undo-btn:hover {
+            background: rgba(255,180,84,0.25);
+        }
+        .bulk-edit-page .bem-action-empty {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+        }
+
+        /* Keyboard shortcuts hint */
+        .bulk-edit-page .bem-shortcuts-hint {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            margin-left: 12px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .bulk-edit-page .bem-shortcuts-hint kbd {
+            background: var(--glass-strong);
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-family: var(--font-mono);
+            font-size: 0.65rem;
+        }
+
+        /* Mobile list – normal flow */
+        .bulk-edit-page .bem-mobile-list-wrap {
+            position: relative;
+            overflow-y: auto;
+            max-height: 600px;
+            -webkit-overflow-scrolling: touch;
+            scroll-behavior: smooth;
+        }
+        .bulk-edit-page .bem-mobile-list {
+            display: flex;
+            flex-direction: column;
+        }
+        .bulk-edit-page .bem-mobile-list .bem-mrow {
+            border-bottom: 1px solid var(--glass-border);
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+        .bulk-edit-page .bem-mobile-list .bem-mrow:last-child { border-bottom: none; }
+        .bulk-edit-page .bem-mrow.dirty {
+            box-shadow: inset 3px 0 0 var(--accent-amber);
+            background: rgba(255,180,84,0.05);
+        }
+        .bulk-edit-page .bem-mrow-head {
+            display: flex; align-items: center; gap: 10px;
+            padding: 8px 14px; min-height: 56px;
+            cursor: pointer; transition: background 0.15s;
+        }
+        .bulk-edit-page .bem-mrow-head:hover { background: var(--glass); }
+        .bulk-edit-page .bem-mrow-avatar {
+            width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
+            background: linear-gradient(135deg, var(--accent-blurple), var(--accent-pink));
+            display: flex; align-items: center; justify-content: center;
+            font-family: var(--font-display); font-weight: 700; font-size: 0.85rem; color: #fff;
+            overflow: hidden;
+        }
+        .bulk-edit-page .bem-mrow-main { flex: 1; min-width: 0; }
+        .bulk-edit-page .bem-mrow-name {
+            font-weight: 600; font-size: 1rem;
+            overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; max-width: 100%;
+        }
+        .bulk-edit-page .bem-mrow-status {
+            font-size: 0.75rem; color: var(--text-muted);
+            display: flex; align-items: center; gap: 4px;
+            flex-wrap: wrap;
+        }
+        .bulk-edit-page .bem-mrow-status .type-badge {
+            display: inline-block;
+            background: var(--glass-strong);
+            border-radius: 4px;
+            padding: 0 6px;
+            font-size: 0.6rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-right: 2px;
+        }
+        .bulk-edit-page .bem-mrow-might {
+            font-family: var(--font-mono); font-weight: 600; font-size: 0.9rem;
+            flex-shrink: 0; margin-right: 4px;
+        }
+        .bulk-edit-page .bem-mrow-chevron {
+            color: var(--text-muted); transition: transform 0.2s ease;
+            flex-shrink: 0; font-size: 1.1rem;
+        }
+        .bulk-edit-page .bem-mrow.expanded .bem-mrow-chevron { transform: rotate(180deg); }
+        .bulk-edit-page .bem-mrow-body {
+            display: none; padding: 0 16px 12px;
+            overflow: hidden; transition: max-height 0.25s ease;
+        }
+        .bulk-edit-page .bem-mrow.expanded .bem-mrow-body { display: block; }
+        .bulk-edit-page .bem-mrow-detail {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 6px 0; border-top: 1px solid var(--glass-border);
+            font-size: 0.85rem;
+        }
+        .bulk-edit-page .bem-mrow-detail .label { color: var(--text-muted); }
+        .bulk-edit-page .bem-mrow-editrow {
+            display: flex; flex-direction: column;
+            padding: 6px 0; border-top: 1px solid var(--glass-border);
+            gap: 4px;
+        }
+        .bulk-edit-page .bem-mrow-editrow .bem-might-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+        }
+        .bulk-edit-page .bem-mrow-editrow .bem-might-input {
+            flex: 1;
+            width: 100%;
+            min-width: 80px;
+        }
+        .bulk-edit-page .bem-mrow-editrow .bem-original-might {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            white-space: nowrap;
+        }
+        .bulk-edit-page .bem-mrow-editrow .bem-save-btn {
+            align-self: flex-end;
+        }
+
+        /* Sticky bar */
+        .bulk-edit-page .bem-stickybar {
+            position: sticky; bottom: 0; left: 0; right: 0; z-index: 25;
+            display: flex; align-items: center; gap: 12px;
+            padding: 10px 22px; margin-top: 18px;
+            border-top: 1px solid var(--glass-border);
+            border-radius: var(--radius) var(--radius) 0 0;
+            background: var(--glass-strong); backdrop-filter: blur(12px);
+            min-height: 56px;
+        }
+        .bulk-edit-page .bem-stickybar-left {
+            flex: 1; display: flex; align-items: center; gap: 12px; font-size: 0.9rem;
+        }
+        .bulk-edit-page .bem-stickybar-left .bem-separator {
+            color: var(--text-muted); font-weight: 300;
+        }
+        .bulk-edit-page .bem-changed-badge {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 2px 10px; border-radius: 999px;
+            font-size: 0.8rem; font-weight: 600;
+            background: rgba(255,180,84,0.15); color: var(--accent-amber);
+            border: 1px solid rgba(255,180,84,0.3);
+        }
+
+        /* Import modal */
+        .bulk-edit-page .bem-upload-area {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 6px; padding: 40px 20px;
+            border: 2px dashed var(--glass-border); border-radius: var(--radius-sm);
+            text-align: center; transition: border-color 0.15s ease, background 0.15s ease;
+        }
+        .bulk-edit-page .bem-upload-area.dragover {
+            border-color: var(--accent-cyan); background: rgba(79,209,255,0.06);
+        }
+        .bulk-edit-page .bem-upload-area i {
+            font-size: 2.2rem; color: var(--accent-cyan); margin-bottom: 6px;
+        }
+        .bulk-edit-page .bem-upload-title { margin: 0; font-weight: 600; }
+        .bulk-edit-page .bem-upload-or { margin: 0; font-size: 0.8rem; }
+        .bulk-edit-page .bem-file-preview {
+            display: flex; align-items: center; gap: 12px;
+            padding: 14px; border-radius: var(--radius-sm);
+            background: var(--glass); border: 1px solid var(--glass-border);
+            margin-top: 14px;
+        }
+        .bulk-edit-page .bem-file-preview i { font-size: 1.6rem; color: var(--accent-cyan); }
+        .bulk-edit-page .bem-file-preview-meta { flex: 1; min-width: 0; }
+        .bulk-edit-page .bem-file-remove { margin-left: auto; width: 32px; height: 32px; }
+        .bulk-edit-page .bem-import-result {
+            display: flex; justify-content: space-around;
+            margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--glass-border);
+        }
+        .bulk-edit-page .bem-result-stat {
+            display: flex; flex-direction: column; align-items: center; gap: 4px;
+        }
+        .bulk-edit-page .bem-result-num {
+            font-family: var(--font-mono); font-size: 1.4rem; font-weight: 700;
+        }
+
+        .bulk-edit-page .bem-progress-track {
+            width: 100%; height: 8px; border-radius: 8px;
+            background: var(--glass); overflow: hidden;
+        }
+        .bulk-edit-page .bem-progress-fill {
+            height: 100%; width: 0%; border-radius: 8px;
+            background: linear-gradient(90deg, var(--accent-blurple), var(--accent-cyan));
+            transition: width 0.25s ease;
+        }
+        .bulk-edit-page .bem-progress-pct {
+            text-align: center; font-family: var(--font-mono);
+            font-size: 0.85rem; margin-top: 8px; color: var(--text-muted);
+        }
+        .bulk-edit-page .bem-progress-current {
+            text-align: center; margin-top: 10px; font-size: 0.88rem;
+        }
+        .bulk-edit-page .bem-progress-stats {
+            display: flex; justify-content: space-around;
+            margin-top: 16px; font-size: 0.82rem; color: var(--text-muted);
+        }
+        .bulk-edit-page .bem-progress-stats strong {
+            color: var(--text-primary); font-family: var(--font-mono);
+        }
+
+        @media (max-width: 860px) {
+            .bulk-edit-page .bem-toolbar-row { flex-direction: column; align-items: stretch; }
+            .bulk-edit-page .hc-dropdown#bemStatusDropdown,
+            .bulk-edit-page .hc-dropdown#bemSortDropdown { max-width: none; }
+            .bulk-edit-page .bem-toolbar-actions {
+                margin-left: 0; width: 100%; justify-content: stretch; flex-wrap: wrap;
+            }
+            .bulk-edit-page .bem-toolbar-actions .btn { flex: 1; }
+            .bulk-edit-page .bem-toolbar-actions .btn span { display: none; }
+            .bulk-edit-page .bem-toggle-group { flex-wrap: wrap; gap: 8px; }
+            .bulk-edit-page .bem-shortcuts-hint { display: none; }
+        }
+        @media (max-width: 768px) {
+            .bulk-edit-page .bem-table-wrap { display: none !important; }
+            .bulk-edit-page .bem-stickybar-label-full { display: none; }
+            .bulk-edit-page .bem-stickybar { padding: 8px 16px; min-height: 50px; }
+            .bulk-edit-page .bem-stickybar-left { font-size: 0.8rem; gap: 8px; }
+            .bulk-edit-page .bem-mobile-list-wrap { max-height: 70vh; }
+        }
+        @media (min-width: 769px) {
+            .bulk-edit-page .bem-mobile-list-wrap { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <%- include('../partials/loading-screen') %>
+
+    <div class="app-shell">
+        <%- include('../partials/sidebar', { active: 'warboard' }) %>
+
+        <div class="main-wrap">
+            <%- include('../partials/topbar') %>
+
+            <main class="page-content">
+                <div class="container bulk-edit-page">
+
+                    <!-- ===== Page header ===== -->
+                    <div class="flex-between mb-24 bem-page-header">
+                        <div>
+                            <h1 class="bem-title">Bulk Edit Might</h1>
+                            <p class="text-muted bem-subtitle">Update, import and export player might values in bulk</p>
+                        </div>
+                        <a href="/warboard" class="btn btn-ghost btn-sm" id="bemBackBtn">
+                            <i class="bi bi-arrow-left"></i> Back to Warboard
+                        </a>
+                    </div>
+
+                    <!-- ===== Toolbar with toggles ===== -->
+                    <div class="glass card bem-toolbar">
+                        <div class="bem-toolbar-row">
+                            <div class="bem-search-wrap">
+                                <i class="bi bi-search"></i>
+                                <input type="text" id="bemSearch" placeholder="Search by name, Discord, building, status..." autocomplete="off" aria-label="Search players" />
+                            </div>
+
+                            <!-- Status filter -->
+                            <div class="hc-dropdown" id="bemStatusDropdown" data-role="status-filter" tabindex="0" role="listbox" aria-label="Filter by status">
+                                <div class="hc-dropdown-label"><span data-label>All</span><i class="bi bi-chevron-down"></i></div>
+                            </div>
+
+                            <!-- Sort dropdown -->
+                            <div class="hc-dropdown" id="bemSortDropdown" data-role="sort" tabindex="0" role="listbox" aria-label="Sort players">
+                                <div class="hc-dropdown-label"><span data-label>Name</span><i class="bi bi-chevron-down"></i></div>
+                            </div>
+
+                            <div class="bem-toolbar-actions">
+                                <div class="bem-toggle-group">
+                                    <label><input type="checkbox" id="bemAutoSaveToggle" /> Auto Save</label>
+                                    <label><input type="checkbox" id="bemAutoFocusToggle" /> Auto Focus</label>
+                                </div>
+                                <button class="btn btn-ghost btn-sm" id="bemTemplateBtn" type="button"><i class="bi bi-file-earmark-arrow-down"></i> <span>Template</span></button>
+                                <button class="btn btn-ghost btn-sm" id="bemExportBtn" type="button"><i class="bi bi-download"></i> <span>Export</span></button>
+                                <button class="btn btn-primary btn-sm" id="bemImportBtn" type="button"><i class="bi bi-upload"></i> <span>Import CSV</span></button>
+                                <span class="bem-shortcuts-hint">
+                                    <kbd>Enter</kbd> Save <kbd>↑↓</kbd> Navigate
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ===== Data card ===== -->
+                    <div class="glass card bem-data-card">
+
+                        <div id="bemSkeleton" class="bem-skeleton-wrap">
+                            <% for (let i = 0; i < 8; i++) { %>
+                                <div class="bem-skeleton-row">
+                                    <div class="skeleton bem-sk-avatar"></div>
+                                    <div class="skeleton bem-sk-line" style="width:22%"></div>
+                                    <div class="skeleton bem-sk-line" style="width:14%"></div>
+                                    <div class="skeleton bem-sk-line" style="width:16%"></div>
+                                    <div class="skeleton bem-sk-line" style="width:8%"></div>
+                                    <div class="skeleton bem-sk-line" style="width:18%"></div>
+                                </div>
+                            <% } %>
+                        </div>
+
+                        <div id="bemEmpty" class="bem-empty-state" style="display:none;">
+                            <i class="bi bi-people"></i>
+                            <h3>No Players Found</h3>
+                            <p class="text-muted">Try adjusting your search or filters.</p>
+                        </div>
+
+                        <div id="bemError" class="bem-empty-state" style="display:none;">
+                            <i class="bi bi-exclamation-octagon"></i>
+                            <h3>Something went wrong</h3>
+                            <p class="text-muted" id="bemErrorMsg">Could not load players.</p>
+                            <button class="btn btn-primary btn-sm" id="bemRetryBtn" type="button">Retry</button>
+                        </div>
+
+                        <!-- Desktop table -->
+                        <div class="bem-table-wrap" id="bemTableWrap" style="display:none;">
+                            <table class="bem-table">
+                                <thead>
+                                    <tr><th>Player</th><th>Status</th><th>Building</th><th>Slot</th><th>Might</th><th>Action</th></tr>
+                                </thead>
+                                <tbody id="bemTableBody"></tbody>
+                            </table>
+                        </div>
+
+                        <!-- Mobile list (normal flow) -->
+                        <div class="bem-mobile-list-wrap" id="bemMobileListWrap" style="display:none;">
+                            <div class="bem-mobile-list" id="bemMobileList"></div>
+                        </div>
+
+                    </div>
+
+                </div>
+            </main>
+
+            <!-- ===== Sticky Save Bar ===== -->
+            <div class="bulk-edit-page">
+                <div class="bem-stickybar glass-strong" id="bemStickyBar">
+                    <div class="bem-stickybar-left">
+                        <span><strong id="bemTotalCount">0</strong> <span class="bem-stickybar-label-full">Players</span></span>
+                        <span class="bem-separator">•</span>
+                        <span class="bem-changed-badge" id="bemChangedBadge" style="display:none;"><strong id="bemChangedCount">0</strong> Changed</span>
+                    </div>
+                    <button class="btn btn-primary" id="bemSaveAllBtn" type="button" disabled>
+                        <i class="bi bi-check2-circle"></i> Save All
+                    </button>
+                </div>
+            </div>
+
+        </div>
+        <!-- /main-wrap -->
+    </div>
+    <!-- /app-shell -->
+
+    <!-- ===== Toast container ===== -->
+    <div class="toast-container" id="hcToastContainer"></div>
+
+    <!-- ===== Modals ===== -->
+    <div class="hc-modal-overlay" id="bemImportModalOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="bemImportModalTitle">
+        <div class="hc-modal-box">
+            <div class="hc-modal-header">
+                <h3 id="bemImportModalTitle">Import CSV</h3>
+                <button class="hc-modal-close" id="bemImportModalClose" type="button" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="hc-modal-body bulk-edit-page">
+                <div class="bem-upload-area" id="bemUploadArea" tabindex="0" role="button" aria-label="Drag CSV file here or choose a file">
+                    <i class="bi bi-cloud-arrow-up"></i>
+                    <p class="bem-upload-title">Drag CSV here</p>
+                    <p class="text-muted bem-upload-or">or</p>
+                    <button type="button" class="btn btn-ghost btn-sm" id="bemChooseFileBtn">Choose File</button>
+                    <input type="file" id="bemFileInput" accept=".csv" hidden />
+                </div>
+                <div class="bem-file-preview" id="bemFilePreview" style="display:none;">
+                    <i class="bi bi-file-earmark-spreadsheet"></i>
+                    <div class="bem-file-preview-meta">
+                        <strong id="bemFileName">file.csv</strong>
+                        <div class="text-muted" id="bemRowCount">0 rows detected</div>
+                    </div>
+                    <button type="button" class="icon-btn bem-file-remove" id="bemFileRemoveBtn" aria-label="Remove file"><i class="bi bi-trash"></i></button>
+                </div>
+                <div class="bem-import-result" id="bemImportResult" style="display:none;">
+                    <div class="bem-result-stat"><span class="bem-result-num" id="bemResUpdated" style="color:var(--accent-green)">0</span><span class="text-muted">Updated</span></div>
+                    <div class="bem-result-stat"><span class="bem-result-num" id="bemResNotFound" style="color:var(--accent-amber)">0</span><span class="text-muted">Not Found</span></div>
+                    <div class="bem-result-stat"><span class="bem-result-num" id="bemResDup" style="color:var(--text-muted)">0</span><span class="text-muted">Duplicates</span></div>
+                </div>
+            </div>
+            <div class="hc-modal-footer">
+                <button class="btn btn-ghost" id="bemImportCancelBtn" type="button">Cancel</button>
+                <button class="btn btn-primary" id="bemImportUploadBtn" type="button" disabled>Upload</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="hc-modal-overlay" id="bemProgressModalOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="bemProgressModalTitle">
+        <div class="hc-modal-box bulk-edit-page">
+            <div class="hc-modal-header"><h3 id="bemProgressModalTitle">Updating Players</h3></div>
+            <div class="hc-modal-body">
+                <div class="bem-progress-track"><div class="bem-progress-fill" id="bemProgressFill"></div></div>
+                <div class="bem-progress-pct" id="bemProgressPct">0%</div>
+                <div class="bem-progress-current text-muted">Updating <span id="bemProgressName">—</span></div>
+                <div class="bem-progress-stats">
+                    <span>Updated <strong id="bemProgUpdated">0</strong></span>
+                    <span>Errors <strong id="bemProgErrors">0</strong></span>
+                    <span>Remaining <strong id="bemProgRemaining">0</strong></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="hc-modal-overlay" id="bemLeaveModalOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="bemLeaveModalTitle">
+        <div class="hc-modal-box" style="max-width:420px;">
+            <div class="hc-modal-header"><h3 id="bemLeaveModalTitle">Unsaved Changes</h3></div>
+            <div class="hc-modal-body"><p style="margin:0;color:var(--text-primary);line-height:1.5;">You have unsaved changes. Leave?</p></div>
+            <div class="hc-modal-footer">
+                <button class="btn btn-ghost" id="bemLeaveCancelBtn" type="button">Cancel</button>
+                <button class="btn btn-danger" id="bemLeaveConfirmBtn" type="button">Leave</button>
+            </div>
+        </div>
+    </div>
+
+    <%- include('../partials/scripts') %>
+
+    <script>
+        /* ============================================================
+           HyperCity Bulk Edit Might – Refactored page controller
+           ============================================================ */
+        (function() {
+            'use strict';
+
+            /* ---- Config ---- */
+            var API = {
+                players: '/api/warboard/players/bulk',
+                save: '/api/warboard/players/bulk-might',
+                importCsv: '/api/warboard/players/import-csv',
+                exportCsv: '/api/warboard/players/export-csv',
+                template: '/api/warboard/players/template'
+            };
+
+            var CSRF_TOKEN = window.__CSRF_TOKEN__ || '';
+            if (!CSRF_TOKEN) console.warn('[Bulk Edit] CSRF token is empty – check server rendering.');
+
+            var lastFocusedInput = null;
+            var savingFlags = {};
+            // Track per-row debounce timers for dirty comparison
+            var dirtyDebounceTimers = {};
+
+            /* ---- Toast ---- */
+            var Toast = (function() {
+                var container = document.getElementById('hcToastContainer');
+                if (!container) {
+                    container = document.createElement('div');
+                    container.className = 'toast-container';
+                    container.id = 'hcToastContainer';
+                    container.style.position = 'fixed';
+                    container.style.bottom = '24px';
+                    container.style.right = '24px';
+                    container.style.display = 'flex';
+                    container.style.flexDirection = 'column';
+                    container.style.gap = '10px';
+                    container.style.zIndex = '999999';
+                    container.style.maxWidth = '340px';
+                    document.body.appendChild(container);
+                }
+                var ICONS = { success: 'bi-check-circle-fill', warning: 'bi-exclamation-triangle-fill',
+                    error: 'bi-x-circle-fill', info: 'bi-info-circle-fill' };
+
+                function show(type, title, msg, duration) {
+                    duration = duration || 4200;
+                    var el = document.createElement('div');
+                    el.className = 'toast toast-' + type;
+                    el.innerHTML =
+                        '<i class="bi ' + (ICONS[type] || ICONS.info) + '"></i>' +
+                        '<div><div class="toast-title"></div><div class="toast-msg"></div></div>' +
+                        '<button class="toast-close" aria-label="Dismiss"><i class="bi bi-x"></i></button>' +
+                        '<div class="toast-timer"></div>';
+                    el.querySelector('.toast-title').textContent = title || '';
+                    el.querySelector('.toast-msg').textContent = msg || '';
+                    container.appendChild(el);
+                    requestAnimationFrame(function() { el.classList.add('show'); });
+
+                    var timerBar = el.querySelector('.toast-timer');
+                    requestAnimationFrame(function() {
+                        timerBar.style.transition = 'transform ' + duration + 'ms linear';
+                        timerBar.style.transform = 'scaleX(0)';
+                    });
+
+                    var timeoutId = setTimeout(function() { dismiss(el); }, duration);
+                    el.querySelector('.toast-close').addEventListener('click', function() {
+                        clearTimeout(timeoutId);
+                        dismiss(el);
+                    });
+                }
+
+                function dismiss(el) {
+                    el.classList.remove('show');
+                    setTimeout(function() { el.remove(); }, 300);
+                }
+                return { show: show };
+            })();
+
+            /* ---- Modal helper ---- */
+            var Modal = (function() {
+                function open(overlayEl) {
+                    overlayEl.hidden = false;
+                    overlayEl.classList.add('open');
+                    var focusable = overlayEl.querySelector('button, input, [tabindex]');
+                    if (focusable) focusable.focus();
+                }
+
+                function close(overlayEl) {
+                    overlayEl.classList.remove('open');
+                    setTimeout(function() {
+                        overlayEl.hidden = true;
+                    }, 200);
+                }
+
+                function bindEscape(overlayEl, onClose) {
+                    overlayEl.addEventListener('keydown', function(e) {
+                        if (e.key === 'Escape') onClose();
+                    });
+                }
+                return { open: open, close: close, bindEscape: bindEscape };
+            })();
+
+            /* ---- Formatting ---- */
+            var Fmt = {
+                might: function(v) {
+                    if (v === null || v === undefined || v === '') return '';
+                    var num = Number(v);
+                    if (isNaN(num)) return '';
+                    return Math.round(num).toLocaleString('en-US');
+                },
+                strip: function(v) {
+                    return String(v || '').replace(/[^\d]/g, '');
+                },
+                initials: function(name) {
+                    if (!name) return '?';
+                    var parts = String(name).trim().split(/\s+/);
+                    return (parts[0][0] || '').toUpperCase();
+                },
+                ellipsisName: function(name, max) {
+                    max = max || 18;
+                    if (!name) return '';
+                    if (name.length <= max) return name;
+                    var head = Math.ceil((max - 3) * 0.6);
+                    var tail = (max - 3) - head;
+                    return name.slice(0, head) + '...' + name.slice(name.length - tail);
+                },
+                escapeHtml: function(s) {
+                    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+                        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } [c];
+                    });
+                },
+                avatar: function(p) {
+                    if (p.avatar) {
+                        return '<img src="' + Fmt.escapeHtml(p.avatar) + '" alt="' + Fmt.escapeHtml(p.name) + '" onerror="this.style.display=\'none\'; this.parentNode.textContent=\'' +
+                            Fmt.initials(p.name) + '\';" />';
+                    }
+                    return Fmt.initials(p.name);
+                },
+                typeLabel: function(playerType) {
+                    return playerType === 'external' ? 'Ext.' : 'Discord';
+                }
+            };
+
+            /* ---- API helpers ---- */
+            function apiFetchJson(url, opts) {
+                opts = opts || {};
+                var headers = {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': CSRF_TOKEN,
+                    'X-Requested-With': 'XMLHttpRequest'
+                };
+                if (opts.headers) {
+                    Object.assign(headers, opts.headers);
+                }
+                opts.headers = headers;
+                opts.credentials = 'include';
+
+                var controller = new AbortController();
+                var timeoutId = setTimeout(function() { controller.abort(); }, 15000);
+                opts.signal = controller.signal;
+
+                return fetch(url, opts).then(function(res) {
+                    clearTimeout(timeoutId);
+                    if (!res.ok) {
+                        return res.json().catch(function() { return {}; }).then(function(body) {
+                            var err = new Error(body.message || ('Request failed (' + res.status + ')'));
+                            err.status = res.status;
+                            throw err;
+                        });
+                    }
+                    return res.json();
+                }).catch(function(err) {
+                    if (err.name === 'AbortError') {
+                        throw new Error('Request timed out after 15 seconds');
+                    }
+                    throw err;
+                });
+            }
+
+            function apiFetchBlob(url) {
+                var controller = new AbortController();
+                var timeoutId = setTimeout(function() { controller.abort(); }, 15000);
+                return fetch(url, {
+                    headers: {
+                        'X-CSRF-Token': CSRF_TOKEN,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    credentials: 'include',
+                    signal: controller.signal
+                }).then(function(res) {
+                    clearTimeout(timeoutId);
+                    if (!res.ok) throw new Error('Download failed (' + res.status + ')');
+                    return res.blob();
+                }).catch(function(err) {
+                    if (err.name === 'AbortError') {
+                        throw new Error('Download timed out');
+                    }
+                    throw err;
+                });
+            }
+
+            async function downloadBlobUrl(path, filename) {
+                const blob = await apiFetchBlob(path);
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 4000);
+            }
+
+            /* ---- Main controller ---- */
+            var BulkEditMight = (function() {
+                var els = {};
+                var players = [];
+                var dirty = {};
+                var currentFilter = 'all';
+                var currentSort = 'name';
+                var currentSearch = '';
+                var expandedKey = null;
+                var searchDebounceTimer = null;
+                var pendingFile = null;
+                var progressTimer = null;
+                var autoSave = false;
+                var autoFocus = false;
+                var statusDropdown = null;
+                var sortDropdown = null;
+                var mobileListWrap = null;
+                var mobileList = null;
+
+                function cacheEls() {
+                    els = {
+                        search: document.getElementById('bemSearch'),
+                        skeleton: document.getElementById('bemSkeleton'),
+                        empty: document.getElementById('bemEmpty'),
+                        error: document.getElementById('bemError'),
+                        errorMsg: document.getElementById('bemErrorMsg'),
+                        retryBtn: document.getElementById('bemRetryBtn'),
+                        tableWrap: document.getElementById('bemTableWrap'),
+                        tableBody: document.getElementById('bemTableBody'),
+                        mobileListWrap: document.getElementById('bemMobileListWrap'),
+                        mobileList: document.getElementById('bemMobileList'),
+                        totalCount: document.getElementById('bemTotalCount'),
+                        changedBadge: document.getElementById('bemChangedBadge'),
+                        changedCount: document.getElementById('bemChangedCount'),
+                        saveAllBtn: document.getElementById('bemSaveAllBtn'),
+                        exportBtn: document.getElementById('bemExportBtn'),
+                        templateBtn: document.getElementById('bemTemplateBtn'),
+                        importBtn: document.getElementById('bemImportBtn'),
+                        backBtn: document.getElementById('bemBackBtn'),
+                        autoSaveToggle: document.getElementById('bemAutoSaveToggle'),
+                        autoFocusToggle: document.getElementById('bemAutoFocusToggle'),
+                        importOverlay: document.getElementById('bemImportModalOverlay'),
+                        importClose: document.getElementById('bemImportModalClose'),
+                        importCancelBtn: document.getElementById('bemImportCancelBtn'),
+                        importUploadBtn: document.getElementById('bemImportUploadBtn'),
+                        uploadArea: document.getElementById('bemUploadArea'),
+                        chooseFileBtn: document.getElementById('bemChooseFileBtn'),
+                        fileInput: document.getElementById('bemFileInput'),
+                        filePreview: document.getElementById('bemFilePreview'),
+                        fileName: document.getElementById('bemFileName'),
+                        rowCount: document.getElementById('bemRowCount'),
+                        fileRemoveBtn: document.getElementById('bemFileRemoveBtn'),
+                        importResult: document.getElementById('bemImportResult'),
+                        resUpdated: document.getElementById('bemResUpdated'),
+                        resNotFound: document.getElementById('bemResNotFound'),
+                        resDup: document.getElementById('bemResDup'),
+                        progressOverlay: document.getElementById('bemProgressModalOverlay'),
+                        progressFill: document.getElementById('bemProgressFill'),
+                        progressPct: document.getElementById('bemProgressPct'),
+                        progressName: document.getElementById('bemProgressName'),
+                        progUpdated: document.getElementById('bemProgUpdated'),
+                        progErrors: document.getElementById('bemProgErrors'),
+                        progRemaining: document.getElementById('bemProgRemaining'),
+                        leaveOverlay: document.getElementById('bemLeaveModalOverlay'),
+                        leaveCancelBtn: document.getElementById('bemLeaveCancelBtn'),
+                        leaveConfirmBtn: document.getElementById('bemLeaveConfirmBtn')
+                    };
+                    mobileListWrap = els.mobileListWrap;
+                    mobileList = els.mobileList;
+                }
+
+                function keyOf(p) { return p.playerType + '_' + p.playerId; }
+                function findPlayer(k) {
+                    for (var i = 0; i < players.length; i++)
+                        if (keyOf(players[i]) === k) return players[i];
+                    return null;
+                }
+                function cssEscape(s) { return String(s).replace(/(["\\])/g, '\\$1'); }
+
+                /* ---- Load / Save localStorage ---- */
+                function loadStateFromStorage() {
+                    try {
+                        var stored = localStorage.getItem('bem_state');
+                        if (stored) {
+                            var state = JSON.parse(stored);
+                            if (state.search !== undefined) currentSearch = state.search;
+                            if (state.filter !== undefined) currentFilter = state.filter;
+                            if (state.sort !== undefined) currentSort = state.sort;
+                        }
+                    } catch (e) {}
+                }
+                function saveStateToStorage() {
+                    try {
+                        localStorage.setItem('bem_state', JSON.stringify({
+                            search: currentSearch,
+                            filter: currentFilter,
+                            sort: currentSort
+                        }));
+                    } catch (e) {}
+                }
+
+                /* ---- Load players ---- */
+                function loadPlayers() {
+                    showState('loading');
+                    apiFetchJson(API.players)
+                        .then(function(data) {
+                            players = Array.isArray(data) ? data : (data.players || []);
+                            dirty = {};
+                            updateUnsavedUI();
+                            var searchVal = currentSearch || '';
+                            els.search.value = searchVal;
+                            render();
+                            saveStateToStorage();
+                        })
+                        .catch(function(err) {
+                            els.errorMsg.textContent = err.message || 'Could not load players.';
+                            showState('error');
+                        });
+                }
+
+                function showState(state) {
+                    els.skeleton.style.display = state === 'loading' ? 'flex' : 'none';
+                    els.empty.style.display = state === 'empty' ? 'flex' : 'none';
+                    els.error.style.display = state === 'error' ? 'flex' : 'none';
+                    var showData = state === 'data';
+                    els.tableWrap.style.display = showData ? '' : 'none';
+                    els.mobileListWrap.style.display = showData ? '' : 'none';
+                }
+
+                /* ---- Filter / sort ---- */
+                function currentValue(p) {
+                    var d = dirty[keyOf(p)];
+                    return d ? d.current : p.might;
+                }
+
+                function getVisiblePlayers() {
+                    var list = players.slice();
+
+                    if (currentFilter === 'garrisoned' || currentFilter === 'ungarrisoned') {
+                        list = list.filter(function(p) { return String(p.status).toLowerCase() === currentFilter; });
+                    } else if (currentFilter === 'discord' || currentFilter === 'external') {
+                        list = list.filter(function(p) { return String(p.playerType).toLowerCase() === currentFilter; });
+                    }
+
+                    if (currentSearch) {
+                        var q = currentSearch.toLowerCase();
+                        list = list.filter(function(p) {
+                            return (p.name || '').toLowerCase().indexOf(q) !== -1 ||
+                                (p.discordId || '').toLowerCase().indexOf(q) !== -1 ||
+                                (p.buildingName || '').toLowerCase().indexOf(q) !== -1 ||
+                                (p.status || '').toLowerCase().indexOf(q) !== -1 ||
+                                (p.playerType || '').toLowerCase().indexOf(q) !== -1 ||
+                                (p.slotDisplay !== null && String(p.slotDisplay).indexOf(q) !== -1);
+                        });
+                    }
+
+                    list.sort(function(a, b) {
+                        switch (currentSort) {
+                            case 'might_desc':
+                                return (parseInt(Fmt.strip(currentValue(b)), 10) || 0) - (parseInt(Fmt.strip(
+                                    currentValue(a)), 10) || 0);
+                            case 'might_asc':
+                                return (parseInt(Fmt.strip(currentValue(a)), 10) || 0) - (parseInt(Fmt.strip(
+                                    currentValue(b)), 10) || 0);
+                            case 'building':
+                                return (a.buildingName || '').localeCompare(b.buildingName || '');
+                            case 'status':
+                                return (a.status || '').localeCompare(b.status || '');
+                            default:
+                                return (a.name || '').localeCompare(b.name || '');
+                        }
+                    });
+                    return list;
+                }
+
+                /* ---- Render ---- */
+                function render() {
+                    var list = getVisiblePlayers();
+                    els.totalCount.textContent = players.length;
+
+                    if (players.length === 0 || list.length === 0) { showState('empty'); return; }
+                    showState('data');
+                    renderDesktopTable(list);
+                    renderMobileList(list);
+                    // Re-apply expanded state if present
+                    if (expandedKey) {
+                        var row = mobileList.querySelector('.bem-mrow[data-key="' + cssEscape(expandedKey) + '"]');
+                        if (row) {
+                            row.classList.add('expanded');
+                            var toggle = row.querySelector('[data-toggle]');
+                            if (toggle) toggle.setAttribute('aria-expanded', 'true');
+                        } else {
+                            expandedKey = null;
+                        }
+                    }
+                }
+
+                /* ---- Desktop render (full table) ---- */
+                function renderDesktopTable(list) {
+                    els.tableBody.innerHTML = list.map(function(p) {
+                        return renderDesktopRow(p);
+                    }).join('');
+                }
+
+                function renderDesktopRow(p) {
+                    var k = keyOf(p);
+                    var isDirty = !!dirty[k];
+                    var val = isDirty ? dirty[k].current : p.might;
+                    var statusClass = String(p.status).toLowerCase() === 'garrisoned' ? 'garrisoned' : 'ungarrisoned';
+                    var statusLabel = statusClass === 'garrisoned' ? 'Garrisoned' : 'Ungarrisoned';
+                    var avatarHtml = Fmt.avatar(p);
+                    var typeLabel = Fmt.typeLabel(p.playerType);
+                    var originalVal = p.might !== null && p.might !== undefined ? p.might : '';
+                    var isSaving = savingFlags[k] || false;
+
+                    return (
+                        '<tr class="' + (isDirty ? 'bem-row-dirty' : '') + '" data-key="' + k + '">' +
+                        '<td><div class="bem-player-cell">' +
+                        '<div class="bem-player-avatar">' + avatarHtml + '</div>' +
+                        '<div style="min-width:0;">' +
+                        '<span class="bem-player-name" title="' + Fmt.escapeHtml(p.name) + '">' + Fmt.escapeHtml(Fmt
+                            .ellipsisName(p.name, 22)) + '</span>' +
+                        '<div class="bem-player-sub"><span class="type-badge">' + typeLabel +
+                        '</span>' + (p.discordId ? Fmt.escapeHtml(p.discordId) : '') + '</div>' +
+                        '</div>' +
+                        '</div></td>' +
+                        '<td><span class="bem-status-pill"><span class="bem-status-dot ' + statusClass +
+                        '"></span>' + statusLabel + '</span></td>' +
+                        '<td>' + Fmt.escapeHtml(p.buildingName || '—') + '</td>' +
+                        '<td>' + (p.slotDisplay != null ? Fmt.escapeHtml(p.slotDisplay) : '—') + '</td>' +
+                        '<td><div class="bem-might-wrapper">' +
+                        '<input type="text" inputmode="numeric" pattern="[0-9]*" class="bem-might-input" data-key="' +
+                        k + '" value="' + Fmt.might(val) + '" />' +
+                        (isDirty ? '<span class="bem-original-might">' + Fmt.might(originalVal) + '</span>' : '') +
+                        '</div></td>' +
+                        '<td><div class="bem-action-cell">' +
+                        (isDirty ?
+                            '<button class="bem-undo-btn" data-key="' + k +
+                            '" type="button"><i class="bi bi-arrow-counterclockwise"></i> Undo</button>' :
+                            '<span class="bem-action-empty">—</span>') +
+                        '<button class="bem-save-btn" data-key="' + k +
+                        '" type="button" ' + (isSaving ? 'disabled' : '') + '><i class="bi bi-check2"></i> Save</button>' +
+                        '</div></td>' +
+                        '</tr>'
+                    );
+                }
+
+                /* ---- Mobile list (normal flow) ---- */
+                function renderMobileList(list) {
+                    mobileList.innerHTML = list.map(function(p) {
+                        return renderMobileRow(p);
+                    }).join('');
+                }
+
+                function renderMobileRow(p) {
+                    var k = keyOf(p);
+                    var isDirty = !!dirty[k];
+                    var val = isDirty ? dirty[k].current : p.might;
+                    var statusClass = String(p.status).toLowerCase() === 'garrisoned' ? 'garrisoned' : 'ungarrisoned';
+                    var statusEmoji = statusClass === 'garrisoned' ? '🟢' : '🟠';
+                    var statusLabel = statusClass === 'garrisoned' ? 'Garrisoned' : 'Ungarrisoned';
+                    var expanded = expandedKey === k;
+                    var avatarHtml = Fmt.avatar(p);
+                    var typeLabel = Fmt.typeLabel(p.playerType);
+                    var originalVal = p.might !== null && p.might !== undefined ? p.might : '';
+                    var isSaving = savingFlags[k] || false;
+
+                    return (
+                        '<div class="bem-mrow ' + (expanded ? 'expanded' : '') + ' ' + (isDirty ? 'dirty' : '') +
+                        '" data-key="' + k + '">' +
+                        '<div class="bem-mrow-head" data-toggle="' + k + '" tabindex="0" role="button" aria-expanded="' +
+                        expanded + '">' +
+                        '<div class="bem-mrow-avatar">' + avatarHtml + '</div>' +
+                        '<div class="bem-mrow-main">' +
+                        '<span class="bem-mrow-name" title="' + Fmt.escapeHtml(p.name) + '">' + Fmt.escapeHtml(Fmt
+                            .ellipsisName(p.name, 20)) + '</span>' +
+                        '<div class="bem-mrow-status">' +
+                        '<span class="type-badge">' + typeLabel + '</span>' +
+                        statusEmoji + ' ' + statusLabel +
+                        '</div>' +
+                        '</div>' +
+                        '<div class="bem-mrow-might">' + Fmt.might(val) + '</div>' +
+                        '<i class="bi bi-chevron-down bem-mrow-chevron"></i>' +
+                        '</div>' +
+                        '<div class="bem-mrow-body">' +
+                        '<div class="bem-mrow-detail"><span class="label">Building</span><span>' + Fmt.escapeHtml(p
+                            .buildingName || '—') + '</span></div>' +
+                        '<div class="bem-mrow-detail"><span class="label">Slot</span><span>' + (p.slotDisplay !=
+                            null ? Fmt.escapeHtml(p.slotDisplay) : '—') + '</span></div>' +
+                        '<div class="bem-mrow-editrow">' +
+                        '<div class="bem-might-wrapper">' +
+                        '<input type="text" inputmode="numeric" pattern="[0-9]*" class="bem-might-input" data-key="' +
+                        k + '" value="' + Fmt.might(val) + '" />' +
+                        (isDirty ? '<span class="bem-original-might">' + Fmt.might(originalVal) + '</span>' : '') +
+                        '</div>' +
+                        '<button class="bem-save-btn" data-key="' + k +
+                        '" type="button" ' + (isSaving ? 'disabled' : '') + '><i class="bi bi-check2"></i> Save</button>' +
+                        '</div>' +
+                        (isDirty ? '<div style="text-align:right;margin-top:6px;"><button class="bem-undo-btn" data-key="' +
+                            k +
+                            '" type="button"><i class="bi bi-arrow-counterclockwise"></i> Undo</button></div>' :
+                            '') +
+                        '</div>' +
+                        '</div>'
+                    );
+                }
+
+                /* ---- Refresh a single row (desktop + mobile) ---- */
+                function refreshRow(k) {
+                    var p = findPlayer(k);
+                    if (!p) return;
+
+                    // Update desktop row
+                    var deskRow = els.tableBody.querySelector('tr[data-key="' + cssEscape(k) + '"]');
+                    if (deskRow) {
+                        var newDeskHtml = renderDesktopRow(p);
+                        deskRow.outerHTML = newDeskHtml;
+                    }
+
+                    // Update mobile row
+                    var mRow = mobileList.querySelector('.bem-mrow[data-key="' + cssEscape(k) + '"]');
+                    if (mRow) {
+                        var wasExpanded = mRow.classList.contains('expanded');
+                        var newMobileHtml = renderMobileRow(p);
+                        mRow.outerHTML = newMobileHtml;
+                        // Re-apply expanded if it was expanded
+                        if (wasExpanded) {
+                            var newRow = mobileList.querySelector('.bem-mrow[data-key="' + cssEscape(k) + '"]');
+                            if (newRow) {
+                                newRow.classList.add('expanded');
+                                var toggle = newRow.querySelector('[data-toggle]');
+                                if (toggle) toggle.setAttribute('aria-expanded', 'true');
+                            }
+                        }
+                    }
+
+                    // Reattach event listeners? The HTML is fresh, so click events will delegate.
+                    // However, we need to ensure the input's value is set correctly (already in HTML)
+                    // We'll re-sync the dirty state class through the new HTML.
+                    // No need to do anything else; the new HTML reflects the current state.
+                }
+
+                /* ---- Toggle mobile row ---- */
+                function toggleMobileRow(k) {
+                    var row = mobileList.querySelector('.bem-mrow[data-key="' + cssEscape(k) + '"]');
+                    if (!row) return;
+
+                    if (expandedKey === k) {
+                        row.classList.remove('expanded');
+                        var toggleBtn = row.querySelector('[data-toggle]');
+                        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+                        expandedKey = null;
+                        return;
+                    }
+
+                    var oldRow = mobileList.querySelector('.bem-mrow.expanded');
+                    if (oldRow) {
+                        oldRow.classList.remove('expanded');
+                        var oldToggle = oldRow.querySelector('[data-toggle]');
+                        if (oldToggle) oldToggle.setAttribute('aria-expanded', 'false');
+                    }
+
+                    row.classList.add('expanded');
+                    var newToggle = row.querySelector('[data-toggle]');
+                    if (newToggle) newToggle.setAttribute('aria-expanded', 'true');
+                    expandedKey = k;
+
+                    if (autoFocus) {
+                        var input = row.querySelector('.bem-might-input');
+                        if (input) {
+                            requestAnimationFrame(function() {
+                                input.focus({ preventScroll: true });
+                                input.select();
+                            });
+                        }
+                    }
+                }
+
+                /* ---- Dirty tracking (optimized) ---- */
+                function handleMightInput(inputEl) {
+                    var k = inputEl.dataset.key;
+                    var p = findPlayer(k);
+                    if (!p) return;
+
+                    // Strip non-digits, keep raw value
+                    var raw = inputEl.value.replace(/[^\d]/g, '');
+                    inputEl.value = raw; // no formatting
+
+                    // Validate: only digits, no negative
+                    var num = parseInt(raw, 10);
+                    if (isNaN(num) || num < 0) {
+                        inputEl.classList.add('invalid');
+                        // But we still keep the raw value in dirty? We'll set dirty only if valid.
+                        // We'll set dirty to 0 or remove? Better to set dirty to 0 if empty?
+                        // We'll update dirty on blur/enter, not on input to avoid flicker.
+                        // So we just store the raw value in a data attribute for now.
+                        inputEl.dataset.raw = raw;
+                        return;
+                    }
+                    inputEl.classList.remove('invalid');
+                    inputEl.dataset.raw = raw;
+
+                    // Debounce dirty comparison (only on blur/enter we will commit)
+                    // For now, we just store raw in a temp attribute.
+                }
+
+                function commitMightInput(inputEl) {
+                    var k = inputEl.dataset.key;
+                    var p = findPlayer(k);
+                    if (!p) return;
+
+                    var raw = inputEl.dataset.raw || inputEl.value.replace(/[^\d]/g, '');
+                    var num = parseInt(raw, 10);
+                    if (isNaN(num) || num < 0) {
+                        // Invalid; revert to original value
+                        inputEl.value = Fmt.might(p.might);
+                        inputEl.classList.remove('invalid');
+                        return;
+                    }
+
+                    var original = parseInt(p.might || 0, 10);
+                    if (original === num) {
+                        delete dirty[k];
+                    } else {
+                        dirty[k] = {
+                            playerType: p.playerType,
+                            playerId: p.playerId,
+                            name: p.name,
+                            original: original,
+                            current: num
+                        };
+                    }
+                    // Format the input
+                    inputEl.value = Fmt.might(num);
+                    inputEl.classList.remove('invalid');
+                    updateUnsavedUI();
+                    refreshRow(k);
+                    updateSaveAllButton();
+                }
+
+                function updateSaveAllButton() {
+                    var count = Object.keys(dirty).length;
+                    els.saveAllBtn.disabled = !(count > 0 && !autoSave);
+                }
+
+                function updateUnsavedUI() {
+                    var count = Object.keys(dirty).length;
+                    els.changedCount.textContent = count;
+                    els.changedBadge.style.display = count > 0 ? 'inline-flex' : 'none';
+                    updateSaveAllButton();
+                }
+
+                function undoRow(k) {
+                    delete dirty[k];
+                    var p = findPlayer(k);
+                    if (p) {
+                        // Reset all inputs for this player to original might
+                        var inputs = document.querySelectorAll('.bem-might-input[data-key="' + cssEscape(k) + '"]');
+                        inputs.forEach(function(inp) {
+                            inp.value = Fmt.might(p.might);
+                            inp.classList.remove('invalid');
+                            inp.dataset.raw = String(p.might);
+                        });
+                        refreshRow(k);
+                        updateUnsavedUI();
+                    }
+                }
+
+                /* ---- Save (merged) ---- */
+                function savePlayer(k, buttonEl) {
+                    var d = dirty[k];
+                    if (!d) return;
+                    if (savingFlags[k]) return;
+
+                    savingFlags[k] = true;
+                    if (buttonEl) {
+                        buttonEl.disabled = true;
+                        buttonEl.innerHTML = '<span class="spinner"></span>';
+                    }
+
+                    apiFetchJson(API.save, {
+                        method: 'PUT',
+                        body: JSON.stringify({ updates: [{ playerType: d.playerType, playerId: d.playerId, might: d
+                                .current }] })
+                    }).then(function(res) {
+                        var updated = res.updated || 0;
+                        var errors = (res.errors || []).length;
+                        if (errors === 0) {
+                            delete dirty[k];
+                            var p = findPlayer(k);
+                            if (p) {
+                                p.might = parseInt(d.current, 10);
+                            }
+                            updateUnsavedUI();
+                            refreshRow(k);
+                            if (buttonEl) {
+                                buttonEl.classList.add('saved');
+                                buttonEl.innerHTML = '<i class="bi bi-check2-circle"></i> Saved';
+                                setTimeout(function() {
+                                    buttonEl.classList.remove('saved');
+                                    buttonEl.innerHTML = '<i class="bi bi-check2"></i> Save';
+                                    buttonEl.disabled = false;
+                                    savingFlags[k] = false;
+                                }, 1500);
+                            }
+                            Toast.show('success', 'Saved', 'Might updated for ' + d.name);
+                        } else {
+                            Toast.show('warning', 'Partial Error', updated + ' updated, ' + errors + ' failed.');
+                            if (buttonEl) {
+                                buttonEl.disabled = false;
+                                buttonEl.innerHTML = '<i class="bi bi-check2"></i> Save';
+                                savingFlags[k] = false;
+                            }
+                        }
+                    }).catch(function(err) {
+                        Toast.show('error', 'Save Failed', err.message || 'Could not save.');
+                        if (buttonEl) {
+                            buttonEl.disabled = false;
+                            buttonEl.innerHTML = '<i class="bi bi-check2"></i> Save';
+                            savingFlags[k] = false;
+                        }
+                    });
+                }
+
+                /* ---- Save All ---- */
+                function saveAll() {
+                    var updates = Object.keys(dirty).map(function(k) {
+                        var d = dirty[k];
+                        return {
+                            playerType: d.playerType,
+                            playerId: d.playerId,
+                            might: d.current,
+                            name: d.name
+                        };
+                    });
+                    if (updates.length === 0) return;
+
+                    openProgressModal(updates);
+
+                    apiFetchJson(API.save, {
+                        method: 'PUT',
+                        body: JSON.stringify({ updates: updates.map(function(u) {
+                            return { playerType: u.playerType, playerId: u.playerId, might: u.might };
+                        }) })
+                    }).then(function(res) {
+                        finishProgressModal(res.updated || 0, (res.errors || []).length, true);
+                        if ((res.errors || []).length === 0) Toast.show('success', 'Might Updated', res.updated +
+                            ' player(s) updated.');
+                        else Toast.show('warning', 'Partially Updated', res.updated + ' updated, ' + res.errors
+                            .length + ' failed.');
+                        Object.keys(dirty).forEach(function(k) {
+                            var d = dirty[k];
+                            var p = findPlayer(k);
+                            if (p) {
+                                p.might = parseInt(d.current, 10);
+                            }
+                            savingFlags[k] = false;
+                        });
+                        dirty = {};
+                        updateUnsavedUI();
+                        render();
+                    }).catch(function(err) {
+                        finishProgressModal(0, updates.length, false);
+                        Toast.show('error', 'Save Failed', err.message || 'Could not save changes.');
+                    });
+                }
+
+                function openProgressModal(updates) {
+                    Modal.open(els.progressOverlay);
+                    els.progUpdated.textContent = '0';
+                    els.progErrors.textContent = '0';
+                    els.progRemaining.textContent = updates.length;
+                    setProgress(0);
+
+                    var i = 0;
+                    clearInterval(progressTimer);
+                    progressTimer = setInterval(function() {
+                        if (i >= updates.length) { clearInterval(progressTimer); return; }
+                        els.progressName.textContent = updates[i].name || ('#' + updates[i].playerId);
+                        els.progRemaining.textContent = Math.max(updates.length - i - 1, 0);
+                        setProgress(Math.round(((i + 1) / updates.length) * 90));
+                        i++;
+                    }, Math.max(120, Math.min(400, 4000 / updates.length)));
+                }
+
+                function setProgress(pct) {
+                    els.progressFill.style.width = pct + '%';
+                    els.progressPct.textContent = pct + '%';
+                }
+
+                function finishProgressModal(updated, errors, success) {
+                    clearInterval(progressTimer);
+                    setProgress(100);
+                    els.progressName.textContent = 'Done';
+                    els.progUpdated.textContent = updated;
+                    els.progErrors.textContent = errors;
+                    els.progRemaining.textContent = '0';
+                    setTimeout(function() { Modal.close(els.progressOverlay); }, success ? 900 : 1600);
+                }
+
+                /* ---- Export / Template ---- */
+                function bindExportTemplate() {
+                    els.exportBtn.addEventListener('click', function() {
+                        downloadBlobUrl(API.exportCsv, 'warboard-players-export.csv')
+                            .then(function() { Toast.show('success', 'Export Ready', 'Your CSV has downloaded.'); })
+                            .catch(function(err) { Toast.show('error', 'Export Failed', err.message); });
+                    });
+                    els.templateBtn.addEventListener('click', function() {
+                        downloadBlobUrl(API.template, 'warboard-players-template.csv')
+                            .catch(function(err) { Toast.show('error', 'Download Failed', err.message); });
+                    });
+                }
+
+                /* ---- Import (unchanged) ---- */
+                function openImportModal() {
+                    pendingFile = null;
+                    els.uploadArea.style.display = 'flex';
+                    els.filePreview.style.display = 'none';
+                    els.importResult.style.display = 'none';
+                    els.importUploadBtn.disabled = true;
+                    els.fileInput.value = '';
+                    Modal.open(els.importOverlay);
+                }
+
+                function closeImportModal() { Modal.close(els.importOverlay); }
+
+                function setPendingFile(file) {
+                    if (!file.name.toLowerCase().endsWith('.csv')) {
+                        Toast.show('error', 'Invalid File', 'Please select a .csv file.');
+                        return;
+                    }
+                    if (file.size > 5 * 1024 * 1024) {
+                        Toast.show('warning', 'Large File', 'CSV >5MB may take a while.');
+                    }
+                    pendingFile = file;
+                    els.fileName.textContent = file.name;
+                    var reader = new FileReader();
+                    reader.onload = function(ev) {
+                        var text = String(ev.target.result || '');
+                        var lines = text.split(/\r\n|\n/).filter(function(l) { return l.trim().length > 0; });
+                        els.rowCount.textContent = Math.max(lines.length - 1, 0) + ' rows detected';
+                    };
+                    reader.readAsText(file);
+                    els.uploadArea.style.display = 'none';
+                    els.filePreview.style.display = 'flex';
+                    els.importResult.style.display = 'none';
+                    els.importUploadBtn.disabled = false;
+                }
+
+                function uploadImport() {
+                    if (!pendingFile) return;
+                    els.importUploadBtn.disabled = true;
+                    els.importUploadBtn.textContent = 'Uploading...';
+                    var fd = new FormData();
+                    fd.append('csv', pendingFile);
+
+                    var controller = new AbortController();
+                    var timeoutId = setTimeout(function() { controller.abort(); }, 30000);
+
+                    fetch(API.importCsv, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-Token': CSRF_TOKEN,
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        credentials: 'include',
+                        body: fd,
+                        signal: controller.signal
+                    })
+                    .then(function(res) {
+                        clearTimeout(timeoutId);
+                        if (!res.ok) return res.json().catch(function() { return {}; }).then(function(b) {
+                            throw new Error(b.message || 'Import failed');
+                        });
+                        return res.json();
+                    })
+                    .then(function(data) {
+                        els.resUpdated.textContent = data.updated || 0;
+                        els.resNotFound.textContent = (data.notFound || []).length;
+                        els.resDup.textContent = (data.duplicates || []).length;
+                        els.importResult.style.display = 'flex';
+                        els.importUploadBtn.textContent = 'Upload';
+                        els.importUploadBtn.disabled = true;
+                        Toast.show('success', 'Import Complete', (data.updated || 0) + ' player(s) updated.');
+                        loadPlayers();
+                    })
+                    .catch(function(err) {
+                        els.importUploadBtn.textContent = 'Upload';
+                        els.importUploadBtn.disabled = false;
+                        Toast.show('error', 'Import Failed', err.message || 'Could not import CSV.');
+                    });
+                }
+
+                function bindImportModal() {
+                    els.importBtn.addEventListener('click', openImportModal);
+                    els.importClose.addEventListener('click', closeImportModal);
+                    els.importCancelBtn.addEventListener('click', closeImportModal);
+                    Modal.bindEscape(els.importOverlay, closeImportModal);
+
+                    els.chooseFileBtn.addEventListener('click', function() { els.fileInput.click(); });
+                    els.fileInput.addEventListener('change', function(e) {
+                        if (e.target.files && e.target.files[0]) setPendingFile(e.target.files[0]);
+                    });
+                    els.uploadArea.addEventListener('dragover', function(e) { e.preventDefault();
+                        els.uploadArea.classList.add('dragover'); });
+                    els.uploadArea.addEventListener('dragleave', function() { els.uploadArea.classList.remove(
+                        'dragover'); });
+                    els.uploadArea.addEventListener('drop', function(e) {
+                        e.preventDefault();
+                        els.uploadArea.classList.remove('dragover');
+                        if (e.dataTransfer.files && e.dataTransfer.files[0]) setPendingFile(e.dataTransfer
+                        .files[0]);
+                    });
+                    els.uploadArea.addEventListener('keydown', function(e) {
+                        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault();
+                            els.fileInput.click(); }
+                    });
+                    els.fileRemoveBtn.addEventListener('click', function() {
+                        pendingFile = null;
+                        els.fileInput.value = '';
+                        els.filePreview.style.display = 'none';
+                        els.uploadArea.style.display = 'flex';
+                        els.importUploadBtn.disabled = true;
+                    });
+                    els.importUploadBtn.addEventListener('click', uploadImport);
+                }
+
+                /* ---- Dropdowns (unchanged) ---- */
+                function initDropdowns() {
+                    if (typeof window.HyperCity !== 'undefined' && typeof window.HyperCity.Dropdown === 'function') {
+                        statusDropdown = window.HyperCity.Dropdown({
+                            id: 'bemStatusDropdown',
+                            placeholder: 'All',
+                            searchable: false,
+                            items: [
+                                { label: 'All', value: 'all' },
+                                { label: 'Garrisoned', value: 'garrisoned' },
+                                { label: 'Ungarrisoned', value: 'ungarrisoned' },
+                                { label: 'Discord', value: 'discord' },
+                                { label: 'Ext.', value: 'external' }
+                            ],
+                            onSelect: function(value) {
+                                currentFilter = value;
+                                saveStateToStorage();
+                                render();
+                                if (autoFocus && lastFocusedInput) {
+                                    requestAnimationFrame(function() {
+                                        lastFocusedInput.focus({ preventScroll: true });
+                                        lastFocusedInput.select();
+                                    });
+                                }
+                            }
+                        });
+
+                        sortDropdown = window.HyperCity.Dropdown({
+                            id: 'bemSortDropdown',
+                            placeholder: 'Name',
+                            searchable: false,
+                            items: [
+                                { label: 'Name', value: 'name' },
+                                { label: 'Might ↓', value: 'might_desc' },
+                                { label: 'Might ↑', value: 'might_asc' },
+                                { label: 'Building', value: 'building' },
+                                { label: 'Status', value: 'status' }
+                            ],
+                            onSelect: function(value) {
+                                currentSort = value;
+                                saveStateToStorage();
+                                render();
+                                if (autoFocus && lastFocusedInput) {
+                                    requestAnimationFrame(function() {
+                                        lastFocusedInput.focus({ preventScroll: true });
+                                        lastFocusedInput.select();
+                                    });
+                                }
+                            }
+                        });
+
+                        if (statusDropdown && currentFilter) {
+                            statusDropdown.setValue(currentFilter);
+                        }
+                        if (sortDropdown && currentSort) {
+                            sortDropdown.setValue(currentSort);
+                        }
+                    } else {
+                        console.warn('[Bulk Edit] HyperCity.Dropdown not available.');
+                    }
+                }
+
+                /* ---- Search ---- */
+                function bindSearch() {
+                    els.search.value = currentSearch || '';
+                    els.search.addEventListener('input', function() {
+                        clearTimeout(searchDebounceTimer);
+                        var val = els.search.value;
+                        searchDebounceTimer = setTimeout(function() {
+                            currentSearch = val.trim();
+                            saveStateToStorage();
+                            render();
+                        }, 300);
+                    });
+                }
+
+                /* ---- Keyboard shortcuts ---- */
+                function handleKeyboardShortcuts(e) {
+                    var target = e.target;
+                    if (!target || !target.classList.contains('bem-might-input')) return;
+
+                    var key = e.key;
+                    if (key === 'Enter') {
+                        e.preventDefault();
+                        commitMightInput(target);
+                        var k = target.dataset.key;
+                        if (dirty[k]) {
+                            var btn = target.closest('tr') ? target.closest('tr').querySelector('.bem-save-btn') :
+                                target.closest('.bem-mrow').querySelector('.bem-save-btn');
+                            if (btn && !btn.disabled) {
+                                savePlayer(k, btn);
+                            } else {
+                                // No button found, but we already saved the dirty state; just save silently?
+                                // Actually we should save.
+                                // We'll use a fallback: create a temporary button? Better to call save directly.
+                                // We'll just call save with no button.
+                                savePlayer(k, null);
+                            }
+                        }
+                    } else if (key === 'ArrowUp' || key === 'ArrowDown') {
+                        e.preventDefault();
+                        var inputs = document.querySelectorAll('.bem-might-input');
+                        var idx = Array.prototype.indexOf.call(inputs, target);
+                        var newIdx = key === 'ArrowUp' ? idx - 1 : idx + 1;
+                        if (newIdx >= 0 && newIdx < inputs.length) {
+                            inputs[newIdx].focus();
+                            inputs[newIdx].select();
+                        }
+                    }
+                }
+
+                /* ---- Delegated events ---- */
+                function bindDelegatedEvents() {
+                    document.addEventListener('focusin', function(e) {
+                        if (e.target.classList && e.target.classList.contains('bem-might-input')) {
+                            lastFocusedInput = e.target;
+                            e.target.select();
+                        }
+                    });
+
+                    // Input: just sanitize and store raw value, no dirty commit
+                    document.addEventListener('input', function(e) {
+                        if (e.target.classList && e.target.classList.contains('bem-might-input')) {
+                            handleMightInput(e.target);
+                        }
+                    });
+
+                    // Blur: commit dirty state
+                    document.addEventListener('blur', function(e) {
+                        if (e.target.classList && e.target.classList.contains('bem-might-input')) {
+                            commitMightInput(e.target);
+                        }
+                    }, true);
+
+                    // Keyboard shortcuts (Enter, arrows)
+                    document.addEventListener('keydown', handleKeyboardShortcuts);
+
+                    // Clicks: save, undo, toggle
+                    document.addEventListener('click', function(e) {
+                        var saveBtn = e.target.closest ? e.target.closest('.bem-save-btn') : null;
+                        if (saveBtn) {
+                            e.preventDefault();
+                            var k = saveBtn.dataset.key;
+                            if (dirty[k] && !savingFlags[k]) {
+                                savePlayer(k, saveBtn);
+                            } else {
+                                Toast.show('info', 'No changes', 'Nothing to save for this player.');
+                            }
+                            return;
+                        }
+
+                        var undoBtn = e.target.closest ? e.target.closest('.bem-undo-btn') : null;
+                        if (undoBtn) { undoRow(undoBtn.dataset.key); return; }
+
+                        var toggleHead = e.target.closest ? e.target.closest('[data-toggle]') : null;
+                        if (toggleHead) {
+                            e.preventDefault();
+                            var k = toggleHead.getAttribute('data-toggle');
+                            toggleMobileRow(k);
+                            return;
+                        }
+                    });
+
+                    document.addEventListener('keydown', function(e) {
+                        var toggleHead = e.target.closest ? e.target.closest('[data-toggle]') : null;
+                        if (toggleHead && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault();
+                            var k = toggleHead.getAttribute('data-toggle');
+                            toggleMobileRow(k);
+                        }
+                    });
+
+                    // Auto Save: when focusout occurs on an input, if autoSave is on and dirty, save
+                    document.addEventListener('focusout', function(e) {
+                        if (autoSave && e.target.classList && e.target.classList.contains(
+                            'bem-might-input')) {
+                            var k = e.target.dataset.key;
+                            if (dirty[k] && !savingFlags[k]) {
+                                var btn = e.target.closest('tr') ? e.target.closest('tr').querySelector(
+                                    '.bem-save-btn') :
+                                    e.target.closest('.bem-mrow').querySelector('.bem-save-btn');
+                                if (btn && !btn.disabled) {
+                                    savePlayer(k, btn);
+                                } else {
+                                    savePlayer(k, null);
+                                }
+                            }
+                        }
+                    }, true);
+                }
+
+                /* ---- Toggles ---- */
+                function bindToggles() {
+                    els.autoSaveToggle.addEventListener('change', function() {
+                        autoSave = this.checked;
+                        updateSaveAllButton();
+                    });
+                    els.autoFocusToggle.addEventListener('change', function() {
+                        autoFocus = this.checked;
+                    });
+                }
+
+                /* ---- Save All and retry ---- */
+                function bindActions() {
+                    els.saveAllBtn.addEventListener('click', saveAll);
+                    els.retryBtn.addEventListener('click', loadPlayers);
+                }
+
+                /* ---- Unsaved guard ---- */
+                function bindUnsavedGuard() {
+                    window.addEventListener('beforeunload', function(e) {
+                        if (Object.keys(dirty).length > 0) { e.preventDefault();
+                            e.returnValue = ''; }
+                    });
+                    els.backBtn.addEventListener('click', function(e) {
+                        if (Object.keys(dirty).length > 0) {
+                            e.preventDefault();
+                            Modal.open(els.leaveOverlay);
+                        }
+                    });
+                    els.leaveCancelBtn.addEventListener('click', function() { Modal.close(els.leaveOverlay); });
+                    els.leaveConfirmBtn.addEventListener('click', function() { window.location.href = '/warboard'; });
+                    Modal.bindEscape(els.leaveOverlay, function() { Modal.close(els.leaveOverlay); });
+                }
+
+                /* ---- Init ---- */
+                function init() {
+                    cacheEls();
+                    loadStateFromStorage();
+                    initDropdowns();
+                    bindSearch();
+                    bindDelegatedEvents();
+                    bindToggles();
+                    bindActions();
+                    bindExportTemplate();
+                    bindImportModal();
+                    bindUnsavedGuard();
+                    loadPlayers();
+                }
+
+                return { init: init };
+            })();
+
+            document.addEventListener('DOMContentLoaded', function() {
+                BulkEditMight.init();
+            });
+        })();
+    </script>
+
+</body>
+</html>

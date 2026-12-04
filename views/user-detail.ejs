@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('partials/head', { title: 'User Detail' }) %>
+</head>
+<body data-user-id="<%= user?.id %>">
+  <%- include('partials/loading-screen') %>
+  <div class="app-shell">
+    <%- include('partials/sidebar', { active: 'users' }) %>
+    <div class="main-wrap">
+      <%- include('partials/topbar') %>
+      <div class="container page-content" style="max-width:1000px;">
+        <a href="/users" style="color:var(--text-muted); text-decoration:none;"><i class="bi bi-chevron-left"></i> Back to users</a>
+
+        <div class="grid grid-2 mt-24">
+          <div class="glass card">
+            <div class="profile-header">
+              <div id="user-avatar" class="avatar"></div>
+              <div>
+                <h2 id="user-name" style="margin:0;"></h2>
+                <p id="user-id" class="text-muted mono" style="margin:4px 0 0; font-size:0.85rem;"></p>
+                <p id="user-banned" style="color:var(--danger); margin:4px 0 0; font-size:0.85rem; display:none;"><i class="bi bi-ban"></i> BANNED</p>
+              </div>
+            </div>
+            <div style="margin-top:20px;">
+              <p class="text-muted" style="margin:0 0 8px; font-size:0.8rem;"><strong>Joined:</strong> <span id="user-created"></span></p>
+              <p class="text-muted" style="margin:0; font-size:0.8rem;"><strong>Last Login:</strong> <span id="user-lastlogin"></span></p>
+            </div>
+          </div>
+
+          <div class="glass card">
+            <h3 class="section-title">Actions</h3>
+            <button id="ban-btn" class="btn btn-danger" style="width:100%; margin-bottom:10px;">Ban User</button>
+            <button class="btn btn-ghost" style="width:100%;" onclick="resetPassword()">Reset Password</button>
+          </div>
+        </div>
+
+        <div class="grid grid-2 mt-24">
+          <div class="glass card">
+            <h3 class="section-title">Roles</h3>
+            <div id="user-roles" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;"></div>
+            <div id="role-dropdown-container" style="margin-bottom:10px;">
+              <div id="role-dropdown" data-placeholder="Select a role" data-empty="No roles available"></div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="add-role-btn">Add Role</button>
+          </div>
+
+          <div class="glass card">
+            <h3 class="section-title">Active Sessions</h3>
+            <div id="user-sessions" style="display:flex; flex-direction:column; gap:8px;">
+              <p class="text-muted" style="margin:0; font-size:0.8rem;">Loading...</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Device Information -->
+        <div class="glass card mt-24">
+          <h3 class="section-title">Device Information</h3>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <p class="text-muted" style="margin:0; font-size:0.85rem;"><strong>Current Platform</strong><br><span id="user-platform">—</span></p>
+            <p class="text-muted" style="margin:0; font-size:0.85rem;"><strong>Installation Status</strong><br><span id="user-pwa-installed">—</span></p>
+            <p class="text-muted" style="margin:0; font-size:0.85rem;"><strong>Browser</strong><br><span id="user-browser">—</span></p>
+            <p class="text-muted" style="margin:0; font-size:0.85rem;"><strong>Operating System</strong><br><span id="user-os">—</span></p>
+            <p class="text-muted" style="margin:0; font-size:0.85rem;"><strong>First Installed</strong><br><span id="user-first-pwa">—</span></p>
+            <p class="text-muted" style="margin:0; font-size:0.85rem;"><strong>Last PWA Login</strong><br><span id="user-last-pwa">—</span></p>
+            <p class="text-muted" style="margin:0; font-size:0.85rem;"><strong>Last Browser Login</strong><br><span id="user-last-web">—</span></p>
+          </div>
+        </div>
+
+        <!-- ===== IP LOCATION CARD ===== -->
+        <% if (canViewLocation) { %>
+        <div class="glass card mt-24" id="location-card" style="padding:20px; position:relative; overflow:hidden;">
+          <!-- Header: title, live badge, status -->
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <h3 class="section-title" style="margin:0; display:flex; align-items:center; gap:8px;">
+                <i class="bi bi-geo-alt" style="color:#4fd1ff;"></i>
+                User Location
+              </h3>
+              <span style="display:inline-flex; align-items:center; gap:6px; background:rgba(79,209,255,0.15); color:#4fd1ff; padding:2px 12px; border-radius:12px; font-size:0.7rem; font-weight:600; letter-spacing:0.3px;">
+                <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#4fd1ff; animation:pulse-dot 1.5s ease-in-out infinite;"></span>
+                LIVE
+              </span>
+            </div>
+            <span id="location-status" style="font-size:0.75rem; color:var(--text-muted);">
+              <i class="bi bi-hourglass-split"></i> Loading...
+            </span>
+          </div>
+
+          <!-- Map Type Selector – using HyperCity.Dropdown (container) -->
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px; padding:0 4px;">
+            <span style="font-size:0.9rem; color:var(--text-muted);"><i class="bi bi-globe2"></i> Map Type</span>
+            <div id="map-layer-dropdown" style="min-width:160px;"></div>
+          </div>
+
+          <!-- Map Container -->
+          <div id="location-map" style="width:100%; height:280px; border-radius:12px; overflow:hidden; background:#0a0e1a; position:relative;">
+            <div id="map-loading" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:0.9rem; background:rgba(15,23,42,0.6); z-index:10; pointer-events:none; transition:opacity 0.4s;">
+              <i class="bi bi-compass" style="font-size:1.8rem; margin-right:10px;"></i>
+              Loading map…
+            </div>
+            <div id="map-container" style="width:100%; height:100%;"></div>
+          </div>
+
+          <!-- Location Info Grid (below map) -->
+          <div id="location-info" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap:8px 16px; font-size:0.8rem; margin-top:16px;">
+            <div><span style="color:var(--text-muted);">IP Address</span><br><strong id="loc-ip" style="font-family:monospace;">—</strong></div>
+            <div><span style="color:var(--text-muted);">Country</span><br><strong id="loc-country">—</strong></div>
+            <div><span style="color:var(--text-muted);">Region</span><br><strong id="loc-region">—</strong></div>
+            <div><span style="color:var(--text-muted);">City</span><br><strong id="loc-city">—</strong></div>
+            <div><span style="color:var(--text-muted);">Timezone</span><br><strong id="loc-timezone">—</strong></div>
+            <div><span style="color:var(--text-muted);">ISP</span><br><strong id="loc-isp">—</strong></div>
+            <div><span style="color:var(--text-muted);">Organization</span><br><strong id="loc-org">—</strong></div>
+            <div><span style="color:var(--text-muted);">ASN</span><br><strong id="loc-asn">—</strong></div>
+            <div><span style="color:var(--text-muted);">Coordinates</span><br><strong id="loc-coords">—</strong></div>
+            <div><span style="color:var(--text-muted);">Accuracy</span><br><strong id="loc-accuracy">—</strong></div>
+            <div><span style="color:var(--text-muted);">VPN</span><br><strong id="loc-vpn" style="color:var(--text-muted);">—</strong></div>
+            <div><span style="color:var(--text-muted);">Proxy</span><br><strong id="loc-proxy" style="color:var(--text-muted);">—</strong></div>
+            <div><span style="color:var(--text-muted);">Hosting</span><br><strong id="loc-hosting" style="color:var(--text-muted);">—</strong></div>
+            <div><span style="color:var(--text-muted);">Last Updated</span><br><strong id="loc-updated">—</strong></div>
+          </div>
+        </div>
+        <% } %>
+
+        <div class="glass card mt-24">
+          <h3 class="section-title">Recent Activity</h3>
+          <table>
+            <thead><tr><th>Action</th><th>Target</th><th>Date</th></tr></thead>
+            <tbody id="user-logs">
+              <tr><td colspan="3" class="text-muted" style="font-size:0.85rem;">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <%- include('partials/scripts') %>
+
+  <style>
+    /* === Responsive === */
+    @media (max-width: 768px) {
+      .main-wrap { width: 100% !important; margin-left: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+      .topbar { width: 100% !important; left: 0 !important; padding-left: 12px !important; padding-right: 12px !important; box-sizing: border-box !important; margin-left: 0 !important; }
+      .container { max-width: 100% !important; padding-left: 12px !important; padding-right: 12px !important; overflow-x: hidden !important; box-sizing: border-box !important; }
+      .page-content { padding-left: 0 !important; padding-right: 0 !important; }
+      .glass.card { padding: 16px !important; overflow-x: hidden !important; }
+      .grid-2 { grid-template-columns: 1fr !important; }
+      .device-info-grid { grid-template-columns: 1fr !important; }
+      #location-info { grid-template-columns: 1fr 1fr !important; gap: 6px 12px !important; font-size: 0.75rem !important; }
+      #location-map { height: 200px !important; }
+      .leaflet-popup-content-wrapper { max-width: 240px !important; }
+    }
+
+    /* Location card glass effect */
+    #location-card .glass {
+      background: rgba(30, 41, 59, 0.6);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 16px;
+      transition: transform 0.2s ease, box-shadow 0.3s ease;
+    }
+    #location-card .glass:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* --- Leaflet popup overrides (compact) --- */
+    .leaflet-popup-content-wrapper {
+      background: #1e293b !important;
+      border-radius: 12px !important;
+      padding: 0 !important;
+      min-width: 0 !important;
+      max-width: 240px !important;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45) !important;
+      border: 1px solid rgba(255,255,255,0.06) !important;
+    }
+    .leaflet-popup-tip {
+      background: #1e293b !important;
+    }
+    .leaflet-control-attribution {
+    display: none !important;
+}
+
+    .leaflet-popup-content {
+      margin: 0 !important;
+      padding: 14px !important;
+      width: 210px !important;
+      min-width: auto !important;
+      max-height: none !important;
+      overflow: hidden !important;
+      line-height: 1.35 !important;
+      font-size: 0.85rem !important;
+      color: #e2e8f0 !important;
+    }
+    /* Remove extra spacing from popup content */
+    .leaflet-popup-content-wrapper .leaflet-popup-content {
+      margin: 0 !important;
+    }
+
+    /* --- Popup internal styling --- */
+    .location-popup {
+      color: #fff;
+    }
+    .popup-title {
+      color: #4fd1ff;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .popup-city {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+    .popup-region {
+      color: #94a3b8;
+      font-size: 13px;
+      margin-top: 2px;
+    }
+    .popup-divider {
+      margin: 10px 0;
+      border-top: 1px solid rgba(255,255,255,0.08);
+    }
+    .popup-desc {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+    .popup-login {
+      margin-top: 10px;
+      color: #4fd1ff;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .popup-time {
+      margin-top: 2px;
+      color: #fff;
+      font-size: 13px;
+    }
+
+    /* Subtle attribution */
+    .leaflet-control-attribution {
+      font-size: 0.6rem !important;
+      opacity: 0.5 !important;
+      background: rgba(0,0,0,0.3) !important;
+      color: #ccc !important;
+      border-radius: 4px !important;
+      padding: 2px 6px !important;
+      backdrop-filter: blur(4px);
+    }
+    .leaflet-control-attribution a {
+      color: #8ab4f8 !important;
+    }
+
+    /* Center button (recenter) */
+    .leaflet-control-recenter {
+      background: rgba(30,41,59,0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      width: 42px;
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: #e2e8f0;
+      font-size: 1.4rem;
+      transition: background 0.2s;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    .leaflet-control-recenter:hover {
+      background: rgba(45,55,72,0.95);
+    }
+
+    /* Scrollbar style for popup (kept but hidden since no scroll) */
+    .leaflet-popup-content::-webkit-scrollbar {
+      width: 4px;
+    }
+    .leaflet-popup-content::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .leaflet-popup-content::-webkit-scrollbar-thumb {
+      background: rgba(79,209,255,0.4);
+      border-radius: 4px;
+    }
+  </style>
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <script>
+    // ============================================================
+    // USER DETAIL – main script (unchanged)
+    // ============================================================
+    console.log('[user-detail] Script started');
+
+    try {
+      const userDataFromServer = <%- JSON.stringify(user || {}) %>;
+      const csrfToken = '<%= csrfToken %>';
+      const userId = new URLSearchParams(location.search).get('id');
+      if (!userId) {
+        console.error('[user-detail] No user ID provided in URL');
+        window.showToast('error', 'Invalid user ID');
+        window.location.href = '/users';
+        throw new Error('No user ID');
+      }
+
+      const currentUserHighestPos = userDataFromServer.highestRolePosition || 0;
+      const currentUserRoles = userDataFromServer.roles || [];
+
+      const fetchFn = (typeof apiFetch !== 'undefined') ? apiFetch : function(url, opts) {
+        opts = opts || {};
+        opts.headers = opts.headers || {};
+        opts.headers['x-csrf-token'] = csrfToken;
+        return fetch(url, opts);
+      };
+
+      function getDateFormat() {
+        if (typeof window.formatDate === 'function') return window.formatDate;
+        const meta = document.querySelector('meta[name="hc-date-format"]');
+        const format = meta ? meta.getAttribute('content') : 'MM/DD/YYYY';
+        return function(dateStr) {
+          if (!dateStr) return 'N/A';
+          const d = new Date(dateStr);
+          if (isNaN(d)) return 'Invalid date';
+          const day = String(d.getDate()).padStart(2, '0');
+          const month = String(d.getMonth() + 1).padStart(2, '0');
+          const year = d.getFullYear();
+          return format.replace('MM', month).replace('DD', day).replace('YYYY', year);
+        };
+      }
+      const formatDateFn = getDateFormat();
+      function safeFormatDate(dateStr) {
+        if (!dateStr) return 'Never';
+        try { return formatDateFn(dateStr); } catch { return dateStr; }
+      }
+
+      let userDetail = null;
+      async function loadUser() {
+        const container = document.getElementById('user-sessions');
+        const logsContainer = document.getElementById('user-logs');
+
+        try {
+          const res = await fetchFn(`/api/users/${userId}`, { headers: { 'x-csrf-token': csrfToken } });
+          if (!res.ok) {
+            let errMsg = 'Failed to load user';
+            try { const errData = await res.json(); errMsg = errData.error || errMsg; } catch {}
+            window.showToast('error', errMsg);
+            window.location.href = '/users';
+            return;
+          }
+
+          const user = await res.json();
+          userDetail = user;
+          user.roles = user.roles || [];
+          user.allRoles = user.allRoles || [];
+          user.sessions = user.sessions || [];
+          user.logs = user.logs || [];
+          user.highestRolePosition = user.highestRolePosition || 0;
+
+          const targetHighestPos = user.highestRolePosition;
+          const canManageTarget = currentUserHighestPos > targetHighestPos;
+
+          // Avatar
+          const avatarEl = document.getElementById('user-avatar');
+          if (user.avatar) {
+            avatarEl.innerHTML = `<img src="${user.avatar}" style="width:64px; height:64px; border-radius:50%; object-fit:cover;" />`;
+          } else {
+            const initial = (user.username || '?').charAt(0).toUpperCase();
+            avatarEl.innerHTML = `<div style="width:64px; height:64px; border-radius:50%; background:linear-gradient(135deg,var(--accent-blurple),var(--accent-pink)); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1.6rem; color:#fff;">${initial}</div>`;
+          }
+
+          document.getElementById('user-name').textContent = user.username || 'Unknown';
+          document.getElementById('user-id').textContent = `Discord ID: ${user.discord_id || 'N/A'}`;
+          document.getElementById('user-created').textContent = safeFormatDate(user.created_at);
+          document.getElementById('user-lastlogin').textContent = safeFormatDate(user.last_login_at) || 'Never';
+
+          const bannedEl = document.getElementById('user-banned');
+          const banBtn = document.getElementById('ban-btn');
+          if (user.banned) {
+            bannedEl.style.display = 'block';
+            banBtn.textContent = 'Unban User';
+            banBtn.className = 'btn btn-primary';
+          } else {
+            bannedEl.style.display = 'none';
+            banBtn.textContent = 'Ban User';
+            banBtn.className = 'btn btn-danger';
+          }
+
+          if (!canManageTarget) {
+            banBtn.disabled = true;
+            banBtn.style.opacity = '0.5';
+            banBtn.style.cursor = 'not-allowed';
+            banBtn.innerHTML = '🔒 ' + (user.banned ? 'Unban User' : 'Ban User');
+            banBtn.title = 'You cannot manage this user (equal or higher authority).';
+          } else {
+            banBtn.disabled = false;
+            banBtn.style.opacity = '1';
+            banBtn.style.cursor = 'pointer';
+            banBtn.innerHTML = user.banned ? 'Unban User' : 'Ban User';
+            banBtn.title = '';
+            banBtn.onclick = toggleBan;
+          }
+
+          // Roles badges
+          const rolesContainer = document.getElementById('user-roles');
+          if (user.roles.length) {
+            rolesContainer.innerHTML = user.roles.map(r => {
+              const canRemove = canManageTarget && !(r === 'owner' && !currentUserRoles.includes('owner'));
+              const disabled = !canRemove;
+              return `
+                <div style="display:flex; align-items:center; gap:6px; padding:6px 10px; background:rgba(255,255,255,0.08); border-radius:8px; font-size:0.8rem;">
+                  ${r}
+                  <button style="background:none; border:none; color:var(--text-muted); cursor:${disabled ? 'not-allowed' : 'pointer'}; font-size:1rem; padding:0; opacity:${disabled ? '0.5' : '1'};" onclick="${disabled ? '' : `removeRole('${r}')`}" ${disabled ? 'disabled' : ''}>
+                    ${disabled ? '🔒' : '×'}
+                  </button>
+                </div>
+              `;
+            }).join('');
+          } else {
+            rolesContainer.innerHTML = '<p class="text-muted" style="margin:0; font-size:0.8rem;">No roles assigned</p>';
+          }
+
+          updateRoleDropdown(user);
+
+          // Sessions
+          if (user.sessions.length) {
+            container.innerHTML = user.sessions.map(s => `
+              <div style="padding:8px; background:rgba(255,255,255,0.02); border-radius:8px; font-size:0.8rem;">
+                <strong>${s.browser || 'Unknown'}</strong> · ${s.os || 'Unknown OS'} · ${s.ip_address || 'Unknown IP'}
+                <button class="btn btn-danger btn-sm" style="float:right; ${!canManageTarget ? 'opacity:0.5;cursor:not-allowed;' : ''}" onclick="${canManageTarget ? `revokeSession(${s.id})` : ''}" ${!canManageTarget ? 'disabled' : ''}>
+                  ${!canManageTarget ? '🔒 ' : ''}Revoke
+                </button>
+              </div>
+            `).join('');
+          } else {
+            container.innerHTML = '<p class="text-muted" style="margin:0; font-size:0.8rem;">No active sessions</p>';
+          }
+
+          // Logs
+          if (user.logs.length) {
+            logsContainer.innerHTML = user.logs.map(l => `
+              <tr><td>${l.action || 'Unknown'}</td><td>${l.target_type || ''}</td><td class="mono" style="font-size:0.8rem;">${safeFormatDate(l.created_at)}</td></tr>
+            `).join('');
+          } else {
+            logsContainer.innerHTML = '<tr><td colspan="3" class="text-muted">No activity</td></tr>';
+          }
+
+          // PWA Info
+          const platform = user.last_login_platform === 'pwa' ? '📱 Installed App' : '🌐 Web Browser';
+          document.getElementById('user-platform').textContent = platform;
+          document.getElementById('user-browser').textContent = user.last_browser || '—';
+          document.getElementById('user-os').textContent = user.last_os || '—';
+          document.getElementById('user-pwa-installed').textContent = user.pwa_installed ? '✅ Installed' : '❌ Not installed';
+          document.getElementById('user-first-pwa').textContent = safeFormatDate(user.first_pwa_login);
+          document.getElementById('user-last-pwa').textContent = safeFormatDate(user.last_pwa_login);
+          document.getElementById('user-last-web').textContent = safeFormatDate(user.last_web_login);
+
+          if (typeof window.__refreshI18n === 'function') window.__refreshI18n();
+        } catch (err) {
+          console.error('[user-detail] ERROR in loadUser:', err);
+          window.showToast('error', 'Error loading user: ' + err.message);
+          container.innerHTML = '<p class="text-muted">Error loading sessions</p>';
+          logsContainer.innerHTML = '<tr><td colspan="3" class="text-muted">Error loading logs</td></tr>';
+        }
+      }
+
+      // ---- Role dropdown with HyperCity.Dropdown ----
+      let roleDropdownInstance = null;
+      function updateRoleDropdown(user) {
+        const container = document.getElementById('role-dropdown');
+        if (!container) return;
+        const allRoles = user.allRoles || [];
+        const currentRoles = user.roles || [];
+        const items = allRoles
+          .filter(r => r.toLowerCase() !== 'owner')
+          .map(r => ({
+            label: r,
+            value: r,
+            disabled: currentRoles.includes(r),
+            suffix: currentRoles.includes(r) ? '✓' : ''
+          }));
+
+        if (roleDropdownInstance && typeof roleDropdownInstance.setItems === 'function') {
+          roleDropdownInstance.setItems(items);
+          roleDropdownInstance.setValue(null);
+          return;
+        }
+
+        if (typeof window.HyperCity !== 'undefined' && window.HyperCity.Dropdown) {
+          roleDropdownInstance = window.HyperCity.Dropdown({
+            id: 'role-dropdown',
+            placeholder: 'Select a role',
+            emptyText: 'No roles available',
+            items: items,
+            labelKey: 'label',
+            valueKey: 'value',
+            searchable: true,
+            onSelect: function(value) {
+              document.getElementById('add-role-btn').dataset.selectedRole = value;
+            }
+          });
+        } else {
+          // fallback select
+          const select = document.createElement('select');
+          select.id = 'role-select-fallback';
+          select.style.cssText = 'width:100%;padding:8px;background:rgba(255,255,255,0.04);border:1px solid var(--glass-border);border-radius:8px;color:var(--text-primary);';
+          select.innerHTML = '<option value="">Select a role</option>' +
+            items.map(i => `<option value="${i.value}" ${i.disabled ? 'disabled' : ''}>${i.label}${i.disabled ? ' ✓' : ''}</option>`).join('');
+          container.parentNode.replaceChild(select, container);
+        }
+      }
+
+      // ---- Action functions ----
+      async function toggleBan() {
+        const isBanned = document.getElementById('user-banned').style.display === 'block';
+        const endpoint = isBanned ? '/unban' : '/ban';
+        try {
+          const res = await fetchFn(`/api/users/${userId}${endpoint}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+            body: JSON.stringify({ reason: 'Banned by admin' }),
+          });
+          if (res.ok) {
+            window.showToast('success', isBanned ? 'User unbanned' : 'User banned');
+            loadUser();
+          } else {
+            const err = await res.json();
+            window.showToast('error', 'Failed', err.error || 'Something went wrong');
+          }
+        } catch (err) {
+          window.showToast('error', 'Error', err.message);
+        }
+      }
+
+      async function addRole() {
+        let role = null;
+        if (roleDropdownInstance && typeof roleDropdownInstance.getValue === 'function') {
+          role = roleDropdownInstance.getValue();
+        } else {
+          const select = document.getElementById('role-select-fallback');
+          if (select) role = select.value;
+        }
+        if (!role) { window.showToast('warning', 'Select a role'); return; }
+        if (role.toLowerCase() === 'owner') {
+          window.showToast('error', 'The Owner role cannot be assigned.');
+          return;
+        }
+        try {
+          const res = await fetchFn(`/api/users/${userId}/roles/${role}`, {
+            method: 'POST',
+            headers: { 'x-csrf-token': csrfToken },
+          });
+          if (res.ok) {
+            window.showToast('success', 'Role added');
+            await loadUser();
+            if (roleDropdownInstance) roleDropdownInstance.setValue(null);
+          } else {
+            const err = await res.json();
+            window.showToast('error', 'Failed', err.error || 'Could not add role');
+          }
+        } catch (err) {
+          window.showToast('error', 'Error', err.message);
+        }
+      }
+
+      async function removeRole(role) {
+        if (!confirm(`Remove role "${role}"?`)) return;
+        try {
+          const res = await fetchFn(`/api/users/${userId}/roles/${role}`, {
+            method: 'DELETE',
+            headers: { 'x-csrf-token': csrfToken },
+          });
+          if (res.ok) {
+            window.showToast('success', 'Role removed');
+            loadUser();
+          } else {
+            const err = await res.json();
+            window.showToast('error', 'Failed', err.error || 'Could not remove role');
+          }
+        } catch (err) {
+          window.showToast('error', 'Error', err.message);
+        }
+      }
+
+      async function revokeSession(sessionId) {
+        if (!confirm('Revoke this session?')) return;
+        try {
+          const res = await fetchFn(`/api/users/${userId}/sessions/${sessionId}`, {
+            method: 'DELETE',
+            headers: { 'x-csrf-token': csrfToken },
+          });
+          if (res.ok) {
+            window.showToast('success', 'Session revoked');
+            loadUser();
+          } else {
+            const err = await res.json();
+            window.showToast('error', 'Failed', err.error || 'Could not revoke session');
+          }
+        } catch (err) {
+          window.showToast('error', 'Error', err.message);
+        }
+      }
+
+      function resetPassword() {
+        window.showToast('info', 'Password reset via Discord OAuth — user needs to login again');
+      }
+
+      window.toggleBan = toggleBan;
+      window.addRole = addRole;
+      window.removeRole = removeRole;
+      window.revokeSession = revokeSession;
+      window.resetPassword = resetPassword;
+      document.getElementById('add-role-btn').addEventListener('click', addRole);
+
+      document.addEventListener('DOMContentLoaded', loadUser);
+    } catch (err) {
+      console.error('[user-detail] FATAL script error:', err);
+    }
+
+    // ============================================================
+    // LOCATION CARD SCRIPT – with global dropdown & simplified popup
+    // ============================================================
+    (function() {
+      'use strict';
+
+      const card = document.getElementById('location-card');
+      if (!card) return;
+
+      const userId = new URLSearchParams(location.search).get('id');
+      if (!userId) return;
+
+      let map = null;
+      let marker = null;
+      let circle = null;
+      let isMapInitialized = false;
+      let userCoords = null;
+      let locationData = null;
+
+      // ---- Tile layers ----
+      const tileLayers = {
+        street: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap contributors'
+        }),
+        dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+          subdomains: 'abcd',
+          maxZoom: 20,
+          attribution: '&copy; OpenStreetMap &copy; CARTO'
+        }),
+        satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '&copy; Esri'
+        }),
+        terrain: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+          maxZoom: 17,
+          attribution: '&copy; OpenStreetMap contributors, &copy; OpenTopoMap'
+        })
+      };
+      let currentLayerKey = 'street';
+
+      function fmtDate(d) {
+        if (!d) return 'Never';
+        try { return new Date(d).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return d; }
+      }
+
+      function getCsrfToken() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? meta.getAttribute('content') : '';
+      }
+
+      async function fetchLocation() {
+        const statusEl = document.getElementById('location-status');
+        const loadingEl = document.getElementById('map-loading');
+
+        try {
+          statusEl.innerHTML = '<i class="bi bi-arrow-repeat"></i> Fetching…';
+          const res = await fetch(`/api/users/${userId}/location`, {
+            headers: { 'x-csrf-token': getCsrfToken() }
+          });
+
+          if (!res.ok) {
+            if (res.status === 404) {
+              const errorData = await res.json().catch(() => ({}));
+              if (errorData.error === 'No location data available for this user') {
+                statusEl.innerHTML = '<span style="color:var(--text-muted);"><i class="bi bi-info-circle"></i> No login activity yet</span>';
+                loadingEl.innerHTML = '<i class="bi bi-person" style="font-size:1.8rem;margin-right:10px;"></i> This user hasn\'t logged in yet – location data will appear after their first login.';
+                loadingEl.style.opacity = '1';
+                loadingEl.style.display = 'flex';
+                return null;
+              }
+            }
+            throw new Error(`HTTP ${res.status}`);
+          }
+
+          const data = await res.json();
+          locationData = data;
+          statusEl.innerHTML = `<span style="color:#4fd1ff;"><i class="bi bi-check-circle-fill"></i> Updated ${fmtDate(data.last_seen)}</span>`;
+          loadingEl.style.opacity = '0';
+          setTimeout(() => { loadingEl.style.display = 'none'; }, 400);
+          return data;
+        } catch (err) {
+          console.error('[Location] Fetch error:', err);
+          statusEl.innerHTML = '<span style="color:var(--danger);"><i class="bi bi-exclamation-triangle"></i> Error loading</span>';
+          loadingEl.innerHTML = '<i class="bi bi-exclamation-triangle" style="font-size:1.8rem;margin-right:10px;color:var(--danger);"></i> Failed to load location';
+          return null;
+        }
+      }
+
+      // ---- Render info grid with improved fallbacks ----
+      function renderInfo(data) {
+        if (!data) return;
+
+        const orgValue = data.organization || data.org || data.as || data.isp || 'Unavailable';
+        const accuracyValue = data.accuracy_km ? `${data.accuracy_km} km` : 'Approximate location';
+
+        const fields = {
+          'loc-ip': data.ip || '—',
+          'loc-country': data.country ? `${data.country}${data.country_code ? ` (${data.country_code})` : ''}` : '—',
+          'loc-region': data.region || '—',
+          'loc-city': data.city || '—',
+          'loc-timezone': data.timezone || '—',
+          'loc-isp': data.isp || '—',
+          'loc-org': orgValue,
+          'loc-asn': data.asn || '—',
+          'loc-coords': (data.latitude && data.longitude) ? `${data.latitude.toFixed(4)}, ${data.longitude.toFixed(4)}` : '—',
+          'loc-accuracy': accuracyValue,
+          'loc-updated': fmtDate(data.last_seen) || '—',
+        };
+
+        Object.entries(fields).forEach(([id, value]) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = value;
+        });
+
+        const badgeMap = {
+          'loc-vpn': data.vpn_detected ? '⚠️ Detected' : '✅ Clean',
+          'loc-proxy': data.proxy_detected ? '⚠️ Detected' : '✅ Clean',
+          'loc-hosting': data.hosting_detected ? '⚠️ Detected' : '✅ Clean',
+        };
+        Object.entries(badgeMap).forEach(([id, text]) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.textContent = text;
+          el.style.color = text.includes('⚠️') ? '#f59e0b' : '#4fd1ff';
+        });
+      }
+
+      // ---- Build popup content (simplified, no duplicate details) ----
+      function buildPopupContent(data) {
+        if (!data) return 'No location data available.';
+
+        const city = data.city || 'Unknown';
+        const region = data.region || '';
+        const country = data.country || '';
+
+        return `
+          <div class="location-popup">
+            <div class="popup-title">📍 Approximate Login Location</div>
+            <div class="popup-city">${city}</div>
+            <div class="popup-region">${region}${region && country ? ', ' : ''}${country}</div>
+            <div class="popup-divider"></div>
+            <div class="popup-desc">Estimated from the user's public IP.</div>
+            <div class="popup-login">🕒 Last Login</div>
+            <div class="popup-time">${fmtDate(data.last_seen)}</div>
+          </div>
+        `;
+      }
+
+      // ---- Initialize map ----
+      function initMap(data) {
+        const container = document.getElementById('map-container');
+        if (!container) return;
+        if (isMapInitialized) return;
+
+        const lat = data?.latitude ?? 20;
+        const lng = data?.longitude ?? 0;
+        const hasCoords = data?.latitude && data?.longitude;
+        userCoords = hasCoords ? { lat, lng } : null;
+
+        // Default layer
+        const defaultLayer = tileLayers[currentLayerKey];
+
+        map = L.map(container, {
+          center: [lat, lng],
+          zoom: hasCoords ? 12 : 2,
+          zoomControl: false,
+          dragging: true,
+          touchZoom: true,
+          doubleClickZoom: true,
+          scrollWheelZoom: true,
+          boxZoom: true,
+          keyboard: true,
+          tap: true,
+          layers: [defaultLayer]
+        });
+
+        // ---- "Center on User" button (bottom-right) ----
+        const recenterControl = L.Control.extend({
+          options: { position: 'bottomright' },
+          onAdd: function() {
+            const btn = L.DomUtil.create('button', 'leaflet-control-recenter');
+            btn.innerHTML = '<i class="bi bi-crosshair"></i>';
+            btn.title = 'Center on User';
+            L.DomEvent.disableClickPropagation(btn);
+            L.DomEvent.on(btn, 'click', function() {
+              if (userCoords) {
+                map.flyTo([userCoords.lat, userCoords.lng], 12, {
+                  animate: true,
+                  duration: 1.2
+                });
+              } else {
+                map.flyTo([20, 0], 2, { animate: true, duration: 1 });
+              }
+            });
+            return btn;
+          }
+        });
+        map.addControl(new recenterControl());
+
+        // ---- Marker & circle ----
+        if (hasCoords) {
+          circle = L.circle([lat, lng], {
+            radius: 5000,
+            color: '#4fd1ff',
+            fillColor: '#4fd1ff',
+            fillOpacity: 0.15,
+            weight: 2,
+            opacity: 0.6,
+            className: 'pulsing-circle',
+          }).addTo(map);
+
+          const icon = L.divIcon({
+            className: 'custom-marker',
+            html: `<div style="width:20px;height:20px;background:#4fd1ff;border-radius:50%;border:3px solid #0f172a;box-shadow:0 0 0 4px rgba(79,209,255,0.3);animation:marker-pulse 1.8s ease-in-out infinite;"></div>`,
+            iconSize: [20, 20],
+            iconAnchor: [10, 10],
+            popupAnchor: [0, -16],
+          });
+
+          marker = L.marker([lat, lng], { icon }).addTo(map);
+
+          // Popup content – simplified
+          const popupHtml = buildPopupContent(data);
+          marker.bindPopup(popupHtml, {
+            maxWidth: window.innerWidth < 600 ? 240 : 240,
+            minWidth: 210,
+            autoPan: true,
+            autoPanPadding: L.point(20, 20),
+            keepInView: true,
+            closeButton: true
+          });
+
+          // Open popup only on marker click (no extra panInside)
+          marker.on('click', function() {
+            this.openPopup();
+          });
+        } else {
+          // No coordinates: show a subtle marker at world center
+          const noDataIcon = L.divIcon({
+            className: 'no-data-icon',
+            html: `<div style="background:rgba(79,209,255,0.1);border:2px dashed #4fd1ff;border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;color:#4fd1ff;">?</div>`,
+            iconSize: [40, 40],
+            iconAnchor: [20, 20],
+          });
+          L.marker([20, 0], { icon: noDataIcon }).addTo(map);
+        }
+
+        // ---- Create HyperCity.Dropdown for map layer selection ----
+        if (typeof window.HyperCity !== 'undefined' && window.HyperCity.Dropdown) {
+          const layerItems = [
+            { label: '🌍 Street', value: 'street' },
+            { label: '🌙 Dark', value: 'dark' },
+            { label: '🛰 Satellite', value: 'satellite' },
+            { label: '🏔 Terrain', value: 'terrain' }
+          ];
+          const layerDropdown = window.HyperCity.Dropdown({
+            id: 'map-layer-dropdown',
+            placeholder: 'Street',
+            searchable: false,
+            items: layerItems,
+            labelKey: 'label',
+            valueKey: 'value',
+            initialValue: currentLayerKey,
+            onSelect: function(value) {
+              switchLayer(value);
+            }
+          });
+          layerDropdown.setValue(currentLayerKey);
+        } else {
+          console.warn('HyperCity.Dropdown not available for map layer');
+        }
+
+        // Invalidate size after a short delay
+        setTimeout(() => { if (map) map.invalidateSize(); }, 300);
+        isMapInitialized = true;
+
+        // Inject extra CSS animations
+        const styleSheet = document.createElement('style');
+        styleSheet.textContent = `
+          @keyframes marker-pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.5); opacity: 0.6; }
+          }
+          .pulsing-circle {
+            animation: circle-pulse 2.5s ease-in-out infinite;
+          }
+          @keyframes circle-pulse {
+            0%, 100% { r: 5000; opacity: 0.6; }
+            50% { r: 8000; opacity: 0.2; }
+          }
+          .leaflet-control-recenter {
+            background: rgba(30,41,59,0.92);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 10px;
+            width: 42px;
+            height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #e2e8f0;
+            font-size: 1.4rem;
+            transition: background 0.2s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+          }
+          .leaflet-control-recenter:hover {
+            background: rgba(45,55,72,0.95);
+          }
+        `;
+        document.head.appendChild(styleSheet);
+      }
+
+      // ---- Switch map layer ----
+      function switchLayer(layerKey) {
+        if (!map) return;
+        if (currentLayerKey === layerKey) return;
+        map.eachLayer(layer => {
+          if (layer instanceof L.TileLayer) {
+            map.removeLayer(layer);
+          }
+        });
+        tileLayers[layerKey].addTo(map);
+        currentLayerKey = layerKey;
+      }
+
+      // ---- Load location data and initialize map ----
+      async function loadLocation() {
+        const data = await fetchLocation();
+        if (data) {
+          renderInfo(data);
+          setTimeout(() => { initMap(data); }, 200);
+        } else {
+          const infoEl = document.getElementById('location-info');
+          if (infoEl) {
+            infoEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:20px 0;color:var(--text-muted);">
+              <i class="bi bi-person" style="font-size:2rem;display:block;margin-bottom:8px;opacity:0.3;"></i>
+              No login activity yet – location data will appear after the user logs in.
+            </div>`;
+          }
+          setTimeout(() => { initMap(null); }, 200);
+        }
+      }
+
+      // ---- Event listeners for resize & visibility ----
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && map) setTimeout(() => map.invalidateSize(), 100);
+      });
+      let resizeTimer;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => { if (map) map.invalidateSize(); }, 300);
+      });
+
+      // Start after DOM ready
+      if (document.readyState === 'complete' || document.readyState === 'interactive') {
+        setTimeout(loadLocation, 500);
+      } else {
+        document.addEventListener('DOMContentLoaded', () => {
+          setTimeout(loadLocation, 500);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
