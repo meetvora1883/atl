@@ -497,7 +497,7 @@
           <div class="heroes-grid" id="heroesGrid">
             <% images.forEach((img, index) => { %>
               <div class="hero-card" data-id="<%= img.id %>" data-index="<%= index %>">
-                <img src="<%= img.image_path %>" alt="Hero image" loading="lazy" />
+                <img src="<%= img.image_path %>" alt="Hero image" loading="lazy" decoding="async" />
                 <div class="main-badge" style="display:<%= img.is_main ? 'block' : 'none' %>;">⭐ Main</div>
                 <div class="meta">
                   Uploaded: <span class="format-datetime" data-date="<%= img.created_at %>"><%= img.created_at %></span>

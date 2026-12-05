@@ -1,5 +1,6 @@
 (function () {
-  if (typeof io === 'undefined') return;
+  if (typeof io === 'undefined' || window.__hcSocketClientInit) return;
+  window.__hcSocketClientInit = true;
 
   const socket = io();
 

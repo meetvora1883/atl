@@ -55,10 +55,10 @@ async function compress(inputBuffer, options = {}) {
   const originalHeight = metadata.height;
   const originalFormat = metadata.format;
 
-  let format = opts.format;
+  let format = opts.format || 'webp';
   let isPng = false;
 
-  // If original has alpha and is PNG, keep as PNG
+  // Enforce WebP unless caller explicitly sets preserveOriginalFormat
   if (opts.preserveOriginalFormat) {
     if (originalFormat === 'png') {
       format = 'png';
@@ -67,11 +67,6 @@ async function compress(inputBuffer, options = {}) {
       format = 'jpeg';
     } else if (originalFormat === 'webp') {
       format = 'webp';
-    }
-  } else {
-    if (originalFormat === 'png' && metadata.hasAlpha) {
-      format = 'png';
-      isPng = true;
     }
   }
 

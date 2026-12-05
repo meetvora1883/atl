@@ -84,9 +84,13 @@ class FlagCallRepository {
   }
 
   reorderMessages(messageIds) {
-    for (let i = 0; i < messageIds.length; i++) {
-      db.prepare(`UPDATE warboard_flag_messages SET display_order = ? WHERE id = ? AND deleted = 0`).run(i, messageIds[i]);
-    }
+    const stmt = db.prepare(`UPDATE warboard_flag_messages SET display_order = ? WHERE id = ? AND deleted = 0`);
+    const tx = db.transaction((ids) => {
+      for (let i = 0; i < ids.length; i++) {
+        stmt.run(i, ids[i]);
+      }
+    });
+    tx(messageIds);
   }
 
   // ---- Runtime ----

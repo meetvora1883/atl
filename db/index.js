@@ -26,6 +26,12 @@ db.pragma('foreign_keys = ON');
 function init() {
   const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
   db.exec(schema);
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_garrison_building ON warboard_garrison(building_id);
+    CREATE INDEX IF NOT EXISTS idx_garrison_user ON warboard_garrison(user_id);
+    CREATE INDEX IF NOT EXISTS idx_warboard_logs_action_created ON warboard_logs(action, created_at);
+    CREATE INDEX IF NOT EXISTS idx_sessions_user_revoked ON sessions(user_id, revoked_at);
+  `);
 }
 init();
 

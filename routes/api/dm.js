@@ -1800,7 +1800,8 @@ router.get('/dm/dashboard', requirePermission('manage_warboard'), (req, res) => 
 router.get('/dm/players', requirePermission('manage_warboard'), (req, res) => {
   try {
     const discordClient = req.app.get('discordClient');
-    const players = buildAllWarboardPlayers(discordClient);
+    const players = buildAllWarboardPlayers(discordClient)
+      .filter(p => p.type !== 'external' && Boolean(p.discordId));
     const buildings = db.prepare('SELECT name FROM warboard_buildings ORDER BY name ASC').all().map(b => b.name);
     res.json({ players, buildings });
   } catch (err) {

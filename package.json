@@ -15,6 +15,7 @@
     "axios": "^1.6.0",
     "better-sqlite3": "^11.3.0",
     "chalk": "^4.1.0",
+    "compression": "^1.8.2",
     "connect-sqlite3": "^0.9.15",
     "cookie": "^0.6.0",
     "cookie-parser": "^1.4.6",

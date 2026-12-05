@@ -6,6 +6,7 @@ const http = require('http');
 const https = require('https');
 const fs = require('fs');
 const express = require('express');
+const compression = require('compression');
 const cookieParser = require('cookie-parser');
 const session = require('express-session');
 const SQLiteStore = require('connect-sqlite3')(session);
@@ -134,10 +135,21 @@ if (
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
+app.use(compression());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-app.use(express.static(path.join(__dirname, 'public')));
+app.use('/uploads', express.static(path.join(__dirname, 'public', 'uploads'), { maxAge: '365d', immutable: true }));
+app.use('/images', express.static(path.join(__dirname, 'public', 'images'), { maxAge: '30d' }));
+app.use('/icons', express.static(path.join(__dirname, 'public', 'icons'), { maxAge: '30d' }));
+app.use(express.static(path.join(__dirname, 'public'), {
+  maxAge: '1d',
+  setHeaders(res, filePath) {
+    if (filePath.endsWith('service-worker.js') || filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  }
+}));
 
 // ─── SESSION FIX: Use sqlite3 explicitly ──────────────────
 

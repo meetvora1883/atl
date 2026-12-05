@@ -1,82 +1,76 @@
-const CACHE_VERSION = '2026-07-27';
+const CACHE_VERSION = '2026-12-05';
 const CACHE_NAME = `hypercity-cache-${CACHE_VERSION}`;
 const MAX_CACHE_ITEMS = 200;
 
-// ------------------- Core assets to precache -------------------
-// Add all icons you want available offline
 const CORE_ASSETS = [
   '/offline.html',
   '/manifest.json',
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png',
-  '/icons/favicon.ico',
-  // If you use a placeholder fallback, include it here:
-  // '/icons/placeholder-image.png'
+  '/icons/favicon.ico'
 ];
 
-// ----------------------------------------------------------------------
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => Promise.allSettled(
-        CORE_ASSETS.map(url => cache.add(url).catch(err => console.warn(`[SW] Failed cache ${url}`, err)))
+      .then((cache) => Promise.allSettled(
+        CORE_ASSETS.map((url) => cache.add(url).catch((err) => console.warn(`[SW] Failed cache ${url}`, err)))
       ))
       .then(() => self.skipWaiting())
   );
 });
 
-// ----------------------------------------------------------------------
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
       .then(() => enforceCacheLimit())
   );
 });
 
-// ----------------------------------------------------------------------
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
 
-  // 1. Never cache API, auth, or WebSocket traffic
+  // 1. Network-only for API, auth, and WebSocket traffic
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/auth/') ||
     url.pathname.startsWith('/socket.io/')
   ) {
-    return event.respondWith(fetch(event.request));
+    event.respondWith(fetch(event.request));
+    return;
   }
 
-  // 2. Navigation (HTML pages) – network first, fallback to offline.html
+  // 2. Navigation (HTML pages) — network-first, fallback to offline.html
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request)
-        .catch(() => caches.match('/offline.html'))
+      fetch(event.request).catch(() => caches.match('/offline.html'))
     );
     return;
   }
 
-  // 3. Static assets – cache first, with dynamic caching
-  event.respondWith(
-    caches.match(event.request).then(cached => cached || fetch(event.request).then(response => {
-      if (response && response.ok && response.type === 'basic' && isStaticAsset(url) && !hasNoStoreCacheControl(response)) {
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone).then(() => enforceCacheLimit()));
-      }
-      return response;
-    }).catch(() => {
-      // Fallback for images – serve a placeholder if available
-      if (isImageRequest(url)) {
-        return caches.match('/icons/placeholder-image.png').then(fallback => fallback || new Response('', { status: 404 }));
-      }
-      return new Response('Resource not available', { status: 404 });
-    }))
-  );
+  // 3. Static assets — stale-while-revalidate
+  if (isStaticAsset(url)) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          const networkFetch = fetch(event.request).then((response) => {
+            if (response && response.ok && response.type === 'basic' && !hasNoStoreCacheControl(response)) {
+              cache.put(event.request, response.clone()).then(() => enforceCacheLimit());
+            }
+            return response;
+          }).catch(() => cached || (isImageRequest(url) ? new Response('', { status: 404 }) : new Response('Resource not available', { status: 404 })));
+
+          return cached || networkFetch;
+        })
+      )
+    );
+  }
 });
 
-// ----------------------------------------------------------------------
-// Helpers
 function isStaticAsset(url) {
   if (url.pathname === '/manifest.json') return true;
   if (url.pathname.endsWith('.json')) return false;
@@ -95,9 +89,9 @@ function hasNoStoreCacheControl(response) {
 }
 
 function enforceCacheLimit() {
-  return caches.open(CACHE_NAME).then(cache => cache.keys().then(keys => {
+  return caches.open(CACHE_NAME).then((cache) => cache.keys().then((keys) => {
     if (keys.length > MAX_CACHE_ITEMS) {
-      return Promise.all(keys.slice(0, keys.length - MAX_CACHE_ITEMS).map(req => cache.delete(req)));
+      return Promise.all(keys.slice(0, keys.length - MAX_CACHE_ITEMS).map((req) => cache.delete(req)));
     }
   }));
 }
