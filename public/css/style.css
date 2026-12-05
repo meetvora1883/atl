@@ -48,8 +48,8 @@ html, body { margin: 0; padding: 0; max-width: 100%; overflow-x: clip; }
   background: linear-gradient(180deg, rgba(155, 92, 255, 0.8), rgba(79, 209, 255, 0.8));
 }
 
-/* ---------- Global Themed Checkboxes & Radios ---------- */
-input[type="checkbox"],
+/* ---------- Global Themed Checkboxes & Radios (excludes .switch pills) ---------- */
+input[type="checkbox"]:not(:where(.switch *)),
 input[type="radio"] {
   -webkit-appearance: none !important;
   appearance: none !important;
@@ -67,20 +67,20 @@ input[type="radio"] {
   vertical-align: middle;
   flex-shrink: 0;
 }
-input[type="checkbox"] { border-radius: 5px !important; }
+input[type="checkbox"]:not(:where(.switch *)) { border-radius: 5px !important; }
 input[type="radio"] { border-radius: 50% !important; }
-input[type="checkbox"]:hover,
+input[type="checkbox"]:not(:where(.switch *)):hover,
 input[type="radio"]:hover {
   border-color: var(--accent-cyan) !important;
   box-shadow: 0 0 0 3px rgba(79, 209, 255, 0.15) !important;
 }
-input[type="checkbox"]:checked,
+input[type="checkbox"]:not(:where(.switch *)):checked,
 input[type="radio"]:checked {
   background: linear-gradient(135deg, var(--accent-blurple), var(--accent-purple)) !important;
   border-color: var(--accent-cyan) !important;
   box-shadow: 0 0 10px rgba(79, 209, 255, 0.25) !important;
 }
-input[type="checkbox"]:checked::after {
+input[type="checkbox"]:not(:where(.switch *)):checked::after {
   content: '';
   width: 5px;
   height: 9px;
@@ -95,10 +95,26 @@ input[type="radio"]:checked::after {
   border-radius: 50%;
   background: var(--accent-cyan);
 }
-input[type="checkbox"]:focus-visible,
+input[type="checkbox"]:not(:where(.switch *)):focus-visible,
 input[type="radio"]:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px rgba(79, 209, 255, 0.28);
+}
+
+/* ---------- Global Modal Scroll Lock (Every Modal Across App) ---------- */
+html.modal-scroll-locked,
+body.modal-scroll-locked,
+html:has(.modal-overlay.open, .ap-modal-overlay:not([hidden]), .modal-overlay[style*="display: flex"], .modal-overlay[style*="display: block"]),
+body:has(.modal-overlay.open, .ap-modal-overlay:not([hidden]), .modal-overlay[style*="display: flex"], .modal-overlay[style*="display: block"]) {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+.modal-overlay,
+.modal-box,
+.modal-body,
+.ap-modal-overlay,
+.ap-modal {
+  overscroll-behavior: contain;
 }
 
 
@@ -148,21 +164,18 @@ a { color: inherit; }
 h1, h2, h3, .brand { font-family: var(--font-display); letter-spacing: -0.01em; }
 .mono { font-family: var(--font-mono); }
 
-/* ---------- Glass panel ---------- */
+/* ---------- Glass panel (GPU-fast, no per-card backdrop blur lag) ---------- */
 .glass {
-background: var(--glass);
+background: rgba(20, 16, 44, 0.82);
 border: 1px solid var(--glass-border);
 border-radius: var(--radius);
-backdrop-filter: blur(16px);
--webkit-backdrop-filter: blur(16px);
 position: relative;
 z-index: 1;
 }
 .glass-strong {
-background: var(--glass-strong);
+background: rgba(24, 19, 52, 0.92);
 border: 1px solid var(--glass-border);
 border-radius: var(--radius);
-backdrop-filter: blur(20px);
 }
 
 /* ---------- Loading screen ---------- */
@@ -450,6 +463,26 @@ width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--gl
 background: rgba(255,255,255,0.04); color: var(--text-primary); font-family: var(--font-body); font-size: 0.9rem;
 }
 .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--accent-cyan); outline-offset: 1px; }
+.page-content input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
+.page-content select,
+.page-content textarea,
+.modal-box input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
+.modal-box select,
+.modal-box textarea {
+  max-width: 100%;
+  box-sizing: border-box;
+  font-family: var(--font-body);
+  color: var(--text-primary);
+}
+.page-content input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):focus,
+.page-content select:focus,
+.page-content textarea:focus,
+.modal-box input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):focus,
+.modal-box select:focus,
+.modal-box textarea:focus {
+  outline: none;
+  border-color: var(--accent-cyan);
+}
 .switch { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--glass-border); }
 .switch:last-child { border-bottom: none; }
 .switch input[type="checkbox"] { width: 42px; height: 24px; appearance: none; background: var(--glass); border-radius: 999px; position: relative; cursor: pointer; border: 1px solid var(--glass-border); }

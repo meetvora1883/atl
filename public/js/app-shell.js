@@ -318,5 +318,27 @@
   // Expose globally so other scripts can use it
   window.confirmModal = confirmModal;
 
+  // ---------- Global Modal Background Scroll Lock ----------
+  function syncModalScrollLock() {
+    const modals = document.querySelectorAll('.modal-overlay, .ap-modal-overlay');
+    let anyOpen = false;
+    modals.forEach((m) => {
+      if (m.classList.contains('open')) { anyOpen = true; return; }
+      if (m.classList.contains('ap-modal-overlay') && !m.hasAttribute('hidden')) { anyOpen = true; return; }
+      const disp = m.style && m.style.display;
+      if (disp && disp !== 'none') anyOpen = true;
+    });
+    document.documentElement.classList.toggle('modal-scroll-locked', anyOpen);
+    document.body.classList.toggle('modal-scroll-locked', anyOpen);
+  }
+  if (typeof MutationObserver !== 'undefined' && document.body) {
+    new MutationObserver(syncModalScrollLock).observe(document.body, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'style', 'hidden']
+    });
+  }
+  document.addEventListener('DOMContentLoaded', syncModalScrollLock);
+
   console.log('[App Shell] Initialised.');
 })();

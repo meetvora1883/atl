@@ -16,12 +16,12 @@
     .warboard-container {
       width: 100%;
       max-width: 100%;
-      height: calc(100vh - 170px);
-      min-height: 500px;
-      max-height: 760px;
+      height: calc(100vh - 125px);
+      min-height: 540px;
+      max-height: 860px;
       overflow: hidden;
       margin: 0;
-      padding: 8px !important;
+      padding: 4px !important;
       background: var(--glass);
       border: 1px solid var(--glass-border);
       border-radius: var(--radius);
@@ -29,7 +29,7 @@
       justify-content: center;
       align-items: center;
       position: sticky;
-      top: 84px;
+      top: 76px;
     }
     .warboard-workspace.map-unlocked .warboard-container {
       width: 100%;
@@ -50,14 +50,14 @@
       margin-top: 0 !important;
       padding: 18px;
       min-width: 0;
-      height: calc(100vh - 170px);
-      min-height: 500px;
-      max-height: 760px;
+      height: calc(100vh - 125px);
+      min-height: 540px;
+      max-height: 860px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       position: sticky;
-      top: 84px;
+      top: 76px;
     }
     @media (max-width: 1024px) {
       .warboard-workspace,
@@ -144,21 +144,20 @@
     }
     .building-name-overlay .name-pill {
       display: inline-block;
-      background: rgba(0,0,0,0.55);
-      padding: 2px 10px;
-      border-radius: 12px;
+      background: rgba(8, 6, 18, 0.72);
+      padding: 2px 6px;
+      border-radius: 10px;
       font-family: var(--font-body), sans-serif;
       font-weight: 700;
       color: #fff;
-      font-size: clamp(0.5rem, 1.2vw, 0.85rem);
-      letter-spacing: 0.03em;
+      font-size: clamp(0.52rem, 0.72vw, 0.76rem);
+      letter-spacing: 0.02em;
       white-space: nowrap;
       text-overflow: ellipsis;
       overflow: hidden;
-      max-width: 90%;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+      max-width: 96%;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.4);
       text-shadow: 0 1px 2px rgba(0,0,0,0.6);
-      backdrop-filter: blur(1px);
     }
     .building-shields {
       position: absolute;
