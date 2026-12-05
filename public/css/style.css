@@ -66,7 +66,6 @@ input[type="radio"] {
   place-content: center;
   vertical-align: middle;
   flex-shrink: 0;
-  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.1s ease;
 }
 input[type="checkbox"] { border-radius: 5px !important; }
 input[type="radio"] { border-radius: 50% !important; }
@@ -116,16 +115,15 @@ font-family: var(--font-body);
 position: relative;
 }
 
-/* Floating aurora orbs — pure CSS, no JS particle engine needed */
+/* Static ambient aurora orbs (GPU-friendly, no continuous blur animation) */
 body::before, body::after {
 content: '';
 position: fixed;
 border-radius: 50%;
-filter: blur(90px);
-opacity: 0.35;
+filter: blur(70px);
+opacity: 0.28;
 z-index: 0;
 pointer-events: none;
-animation: orbFloat 18s ease-in-out infinite;
 }
 body::before {
 width: 420px; height: 420px;

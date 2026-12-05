@@ -9,43 +9,51 @@
     .warboard-workspace {
       display: grid;
       grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-      gap: 22px;
-      align-items: start;
+      gap: 20px;
+      align-items: stretch;
       width: 100%;
     }
     .warboard-container {
       width: 100%;
       max-width: 100%;
-      max-height: calc(100vh - 175px);
-      overflow-y: auto;
-      overflow-x: hidden;
-      margin: 0 auto;
-      padding: 0 !important;
+      height: calc(100vh - 170px);
+      min-height: 500px;
+      max-height: 760px;
+      overflow: hidden;
+      margin: 0;
+      padding: 8px !important;
       background: var(--glass);
       border: 1px solid var(--glass-border);
       border-radius: var(--radius);
       display: flex;
       justify-content: center;
-      align-items: flex-start;
+      align-items: center;
       position: sticky;
       top: 84px;
-      transition: all 0.25s ease;
-    }
-    .warboard-workspace.map-unlocked {
-      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
     }
     .warboard-workspace.map-unlocked .warboard-container {
       width: 100%;
       max-width: 100%;
       height: auto;
+      min-height: 0;
       max-height: none;
       overflow: visible;
       position: static;
+      padding: 0 !important;
+    }
+    .warboard-workspace.map-unlocked .clan-map-wrapper {
+      width: 100%;
+      max-width: 600px;
+      height: auto;
     }
     .warboard-export-card {
       margin-top: 0 !important;
-      padding: 20px;
+      padding: 18px;
       min-width: 0;
+      height: calc(100vh - 170px);
+      min-height: 500px;
+      max-height: 760px;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
       position: sticky;
@@ -61,19 +69,30 @@
       .warboard-workspace.map-unlocked .warboard-container {
         width: 100%;
         max-width: 520px;
+        margin: 0 auto;
         height: auto;
+        min-height: 0;
         max-height: none;
         overflow: visible;
         position: static;
+        padding: 0 !important;
+      }
+      .clan-map-wrapper {
+        width: 100% !important;
+        height: auto !important;
       }
       .warboard-export-card {
+        height: auto;
+        min-height: 0;
+        max-height: none;
         position: static;
       }
     }
     .clan-map-wrapper {
       position: relative;
-      width: 100%;
-      height: auto;
+      height: 100%;
+      width: auto;
+      max-width: 100%;
       aspect-ratio: 456 / 1013;
       background-image: url('/images/clan/map_background.png');
       background-size: 100% 100%;
@@ -423,9 +442,9 @@
       background: var(--bg-2);
       border: 1px solid var(--glass-border);
       border-radius: var(--radius);
-      padding: 16px;
-      max-height: calc(100vh - 330px);
-      min-height: 320px;
+      padding: 14px;
+      flex: 1;
+      min-height: 0;
       overflow-y: auto;
       font-family: var(--font-mono);
       font-size: 0.84rem;

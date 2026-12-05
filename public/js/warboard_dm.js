@@ -406,10 +406,20 @@
           state.selected.add(key);
         }
         state.lastClickedIndex = idx;
-        renderTable();
-        updateRecipientCount();
-        renderSelectedStrip();
-        updateSummaryStrip();
+        // Update row selection classes in place instead of rebuilding full tbody HTML
+        if (state.showSelectedOnly) {
+          applyFiltersAndRender();
+        } else {
+          tbody.querySelectorAll('tr[data-key]').forEach(row => {
+            const isSel = state.selected.has(row.dataset.key);
+            row.classList.toggle('selected', isSel);
+            const cb = row.querySelector('.dmc-row-check');
+            if (cb) cb.checked = isSel;
+          });
+          updateRecipientCount();
+          renderSelectedStrip();
+          updateSummaryStrip();
+        }
         updatePreview();
       });
     }
