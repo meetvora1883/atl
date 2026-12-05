@@ -340,5 +340,37 @@
   }
   document.addEventListener('DOMContentLoaded', syncModalScrollLock);
 
+  // ---------- Global ESC Key to Close Topmost Open Modal ----------
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const openModals = Array.from(document.querySelectorAll('.modal-overlay, .ap-modal-overlay')).filter((m) => {
+      if (m.classList.contains('open')) return true;
+      if (m.classList.contains('ap-modal-overlay') && !m.hasAttribute('hidden')) return true;
+      const disp = m.style && m.style.display;
+      return Boolean(disp && disp !== 'none');
+    });
+    if (openModals.length === 0) return;
+
+    // Close the topmost (last rendered / highest z-index) modal
+    const topModal = openModals.sort((a, b) => {
+      const za = parseInt(getComputedStyle(a).zIndex, 10) || 0;
+      const zb = parseInt(getComputedStyle(b).zIndex, 10) || 0;
+      return za - zb;
+    })[openModals.length - 1];
+
+    const closeBtn = topModal.querySelector('.close-btn, .ap-modal-close, [data-close], #confirmModalCancel, #ap-clear-cancel');
+    if (closeBtn) {
+      closeBtn.click();
+    } else if (topModal.classList.contains('ap-modal-overlay')) {
+      topModal.setAttribute('hidden', '');
+    } else {
+      topModal.classList.remove('open');
+      if (topModal.style && topModal.style.display && topModal.style.display !== 'none') {
+        topModal.style.display = 'none';
+      }
+    }
+    syncModalScrollLock();
+  });
+
   console.log('[App Shell] Initialised.');
 })();
