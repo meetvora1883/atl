@@ -360,6 +360,11 @@
       emit('auth:status', { ...data, source });
 
       if (data.authenticated === false) {
+        log('Status reported unauthenticated, attempting refresh before ending session');
+        try {
+          const refreshed = await refreshAccessToken();
+          if (refreshed) return;
+        } catch (_) {}
         endSession('status-check-' + source);
         return;
       }

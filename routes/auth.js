@@ -3,7 +3,15 @@ const passport = require('passport');
 const { UAParser } = require('ua-parser-js');
 const router = express.Router();
 
-const { signAccessToken, generateRefreshToken, hashToken, verifyAccessToken } = require('../utils/tokens');
+const {
+  signAccessToken,
+  generateRefreshToken,
+  hashToken,
+  verifyAccessToken,
+  ACCESS_TOKEN_MAX_AGE_MS,
+  REFRESH_TOKEN_TTL_DAYS,
+  REMEMBER_TOKEN_TTL_DAYS,
+} = require('../utils/tokens');
 const {
   createSession,
   getSessionByRawToken,
@@ -19,14 +27,19 @@ const {
 // NEW: IP location utilities
 const { updateUserLocation, normalizeIP } = require('../utils/ip-lookup');
 
-const isProduction = process.env.NODE_ENV === 'production';
-
 const COOKIE_BASE = {
   httpOnly: true,
-  secure: isProduction,
+  secure: process.env.USE_SSL === 'true',
   sameSite: 'lax',
   path: '/',
 };
+
+function parseUtcDate(str) {
+  if (!str) return new Date(0);
+  const s = String(str).trim();
+  if (s.includes('T') && s.endsWith('Z')) return new Date(s);
+  return new Date(s.replace(' ', 'T') + 'Z');
+}
 
 function deviceInfoFrom(req) {
   const parser = new UAParser(req.headers['user-agent'] || '');
@@ -60,7 +73,7 @@ function setAuthCookies(res, user, req, remember) {
   }
 
   // Determine refresh token lifetime
-  const refreshDays = remember ? 90 : 30;
+  const refreshDays = remember ? REMEMBER_TOKEN_TTL_DAYS : REFRESH_TOKEN_TTL_DAYS;
   const refreshMaxAge = refreshDays * 24 * 60 * 60 * 1000;
 
   // Create new session
@@ -76,7 +89,7 @@ function setAuthCookies(res, user, req, remember) {
   });
 
   // Set cookies
-  res.cookie('access_token', accessToken, { ...COOKIE_BASE, maxAge: 15 * 60 * 1000 });
+  res.cookie('access_token', accessToken, { ...COOKIE_BASE, maxAge: ACCESS_TOKEN_MAX_AGE_MS });
   res.cookie('refresh_token', raw, { ...COOKIE_BASE, maxAge: refreshMaxAge });
   res.cookie('session_id', String(info.lastInsertRowid), { ...COOKIE_BASE, maxAge: refreshMaxAge });
 
@@ -145,7 +158,7 @@ router.post('/refresh', (req, res) => {
   if (session.revoked_at) {
     return res.status(401).json({ error: 'Session revoked', code: 'REVOKED' });
   }
-  if (new Date(session.expires_at) < new Date()) {
+  if (parseUtcDate(session.expires_at) < new Date()) {
     return res.status(401).json({ error: 'Refresh token expired', code: 'EXPIRED' });
   }
 
@@ -154,7 +167,7 @@ router.post('/refresh', (req, res) => {
     return res.status(401).json({ error: 'User not found', code: 'NO_USER' });
   }
 
-  const refreshDays = session.remember ? 90 : 30;
+  const refreshDays = session.remember ? REMEMBER_TOKEN_TTL_DAYS : REFRESH_TOKEN_TTL_DAYS;
   const refreshMaxAge = refreshDays * 24 * 60 * 60 * 1000;
 
   // Rotate refresh token
@@ -163,7 +176,7 @@ router.post('/refresh', (req, res) => {
 
   // Issue new tokens
   const accessToken = signAccessToken(user);
-  res.cookie('access_token', accessToken, { ...COOKIE_BASE, maxAge: 15 * 60 * 1000 });
+  res.cookie('access_token', accessToken, { ...COOKIE_BASE, maxAge: ACCESS_TOKEN_MAX_AGE_MS });
   res.cookie('refresh_token', raw, { ...COOKIE_BASE, maxAge: refreshMaxAge });
   res.cookie('session_id', String(session.id), { ...COOKIE_BASE, maxAge: refreshMaxAge });
 
@@ -176,28 +189,45 @@ router.post('/refresh', (req, res) => {
 router.get('/status', (req, res) => {
   try {
     const token = req.cookies.access_token;
-    if (!token) {
-      return res.json({ authenticated: false });
+    let payload = null;
+    let expired = false;
+
+    if (token) {
+      const verified = verifyAccessToken(token);
+      payload = verified.payload;
+      expired = verified.expired;
     }
 
-    const { payload, expired } = verifyAccessToken(token);
-    if (!payload) {
-      return res.json({ authenticated: false });
+    if (!payload || expired) {
+      const rawToken = req.cookies.refresh_token;
+      const sessionId = req.cookies.session_id;
+      if (rawToken && sessionId) {
+        const hash = hashToken(rawToken);
+        const { session } = getSessionByRawToken(hash);
+        if (session && String(session.id) === String(sessionId) && !session.revoked_at && parseUtcDate(session.expires_at) >= new Date()) {
+          const user = getUserById(session.user_id);
+          if (user && !user.banned) {
+            const newAccessToken = signAccessToken(user);
+            res.cookie('access_token', newAccessToken, { ...COOKIE_BASE, maxAge: ACCESS_TOKEN_MAX_AGE_MS });
+            const newPayload = verifyAccessToken(newAccessToken).payload;
+            const now = Math.floor(Date.now() / 1000);
+            const expiresInSeconds = Math.max(0, (newPayload?.exp || now) - now);
+            return res.json({
+              authenticated: true,
+              refreshed: true,
+              expiresIn: expiresInSeconds,
+              expiresAt: newPayload?.exp ? new Date(newPayload.exp * 1000).toISOString() : null,
+              userId: user.id,
+              username: user.username || null,
+            });
+          }
+        }
+      }
+      return res.json({ authenticated: false, expired: Boolean(expired) });
     }
 
     const now = Math.floor(Date.now() / 1000);
     const expiresInSeconds = Math.max(0, (payload.exp || now) - now);
-
-    if (expired) {
-      return res.json({
-        authenticated: false,
-        expired: true,
-        expiresIn: expiresInSeconds,
-        expiresAt: new Date(payload.exp * 1000).toISOString(),
-        userId: payload.sub || null,
-        username: payload.username || null,
-      });
-    }
 
     return res.json({
       authenticated: true,

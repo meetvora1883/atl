@@ -1,9 +1,21 @@
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 
-const ACCESS_TOKEN_TTL = '15m';
+const ACCESS_TOKEN_TTL = process.env.ACCESS_TOKEN_TTL || '1d';
 // Default refresh token lifetime (days) – used when no specific value is passed.
-const REFRESH_TOKEN_TTL_DAYS = 30;
+const REFRESH_TOKEN_TTL_DAYS = parseInt(process.env.SESSION_DAYS, 10) || 30;
+const REMEMBER_TOKEN_TTL_DAYS = parseInt(process.env.SESSION_REMEMBER_DAYS, 10) || 90;
+
+function parseTtlMs(ttl) {
+  if (typeof ttl === 'number') return ttl * 1000;
+  const m = String(ttl || '').trim().match(/^(\d+)\s*([smhd])$/i);
+  if (!m) return 24 * 60 * 60 * 1000;
+  const n = parseInt(m[1], 10);
+  const unit = m[2].toLowerCase();
+  const mult = unit === 's' ? 1000 : unit === 'm' ? 60000 : unit === 'h' ? 3600000 : 86400000;
+  return n * mult;
+}
+const ACCESS_TOKEN_MAX_AGE_MS = parseTtlMs(ACCESS_TOKEN_TTL);
 
 /**
  * Sign a new JWT access token.
@@ -66,5 +78,7 @@ module.exports = {
   generateRefreshToken,
   hashToken,
   ACCESS_TOKEN_TTL,
+  ACCESS_TOKEN_MAX_AGE_MS,
   REFRESH_TOKEN_TTL_DAYS,
+  REMEMBER_TOKEN_TTL_DAYS,
 };

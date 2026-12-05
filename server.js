@@ -154,7 +154,7 @@ app.use(
       httpOnly: true,
       secure: process.env.USE_SSL === 'true',
       sameSite: 'lax',
-      maxAge: 24 * 60 * 60 * 1000,
+      maxAge: (parseInt(process.env.SESSION_DAYS, 10) || 30) * 24 * 60 * 60 * 1000,
     },
   })
 );
