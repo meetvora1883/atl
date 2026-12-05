@@ -6,9 +6,19 @@
     /* ============================================================
        WARBOARD – MAIN STYLES (all existing styles, DM styles removed)
        ============================================================ */
-    .warboard-container {
+    .warboard-workspace {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 22px;
+      align-items: start;
       width: 100%;
-      max-width: 600px;
+    }
+    .warboard-container {
+      width: auto;
+      height: calc(100vh - 185px);
+      min-height: 500px;
+      max-height: 780px;
+      aspect-ratio: 456 / 1013;
       margin: 0 auto;
       padding: 0 !important;
       background: var(--glass);
@@ -17,10 +27,46 @@
       display: flex;
       justify-content: center;
       align-items: center;
+      position: sticky;
+      top: 84px;
+      transition: all 0.25s ease;
+    }
+    .warboard-workspace.map-unlocked {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .warboard-workspace.map-unlocked .warboard-container {
+      width: 100%;
+      max-width: 580px;
+      height: auto;
+      min-height: 0;
+      max-height: none;
+      position: static;
+    }
+    .warboard-export-card {
+      margin-top: 0 !important;
+      padding: 20px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    @media (max-width: 1024px) {
+      .warboard-workspace {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 18px;
+      }
+      .warboard-container {
+        width: 100%;
+        max-width: 480px;
+        height: auto;
+        min-height: 0;
+        max-height: none;
+        position: static;
+      }
     }
     .clan-map-wrapper {
       position: relative;
       width: 100%;
+      height: 100%;
       aspect-ratio: 456 / 1013;
       background-image: url('/images/clan/map_background.png');
       background-size: 100% 100%;
@@ -370,11 +416,12 @@
       background: var(--bg-2);
       border: 1px solid var(--glass-border);
       border-radius: var(--radius);
-      padding: 20px;
-      max-height: 600px;
+      padding: 16px;
+      max-height: calc(100vh - 330px);
+      min-height: 320px;
       overflow-y: auto;
       font-family: var(--font-mono);
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: var(--text-primary);
       line-height: 1.5;
       white-space: pre-wrap;
@@ -678,6 +725,9 @@
             <button class="btn btn-ghost" id="refreshWarboardBtn">
               <i class="bi bi-arrow-clockwise"></i> Refresh
             </button>
+            <button class="btn btn-ghost" id="toggleMapLockBtn" title="Toggle between One-Screen Locked Map and Full-Size Map">
+              <i class="bi bi-lock-fill"></i> <span>Map: One-Screen</span>
+            </button>
             <span class="spacer"></span>
             <button class="btn btn-primary" id="warboardLogsBtn"><i class="bi bi-clock-history"></i> Warboard Logs</button>
             <button class="btn btn-primary" onclick="window.location.href='/api/warboard/bulk'">
@@ -689,26 +739,29 @@
             </button>
           </div>
 
-          <!-- MAP -->
-          <div class="warboard-container">
-            <div class="clan-map-wrapper" id="clanMap"></div>
-          </div>
-
-          <!-- EXPORT -->
-          <div class="glass card mt-24" style="padding:20px;">
-            <h3 style="margin-bottom:8px;">Discord Warboard Export</h3>
-            <p class="text-muted" style="margin-bottom:16px; font-size:0.9rem;">Live preview of the Discord message. Copy the formatted export to your clipboard.</p>
-            <div class="export-controls">
-              <div class="control-group">
-                <label for="war-date">Clan War Date:</label>
-                <input type="date" id="war-date" />
-              </div>
-              <label><input type="checkbox" id="everyone-toggle" checked /> @everyone</label>
-              <div class="btn-group">
-                <button id="copy-export-btn" class="btn btn-ghost" disabled><i class="bi bi-clipboard"></i> Copy</button>
-              </div>
+          <!-- MAP + EXPORT SIDE-BY-SIDE WORKSPACE -->
+          <div class="warboard-workspace" id="warboardWorkspace">
+            <!-- MAP -->
+            <div class="warboard-container">
+              <div class="clan-map-wrapper" id="clanMap"></div>
             </div>
-            <div id="export-preview" class="export-preview"></div>
+
+            <!-- EXPORT -->
+            <div class="glass card warboard-export-card">
+              <h3 style="margin-bottom:6px;">Discord Warboard Export</h3>
+              <p class="text-muted" style="margin-bottom:14px; font-size:0.88rem;">Live preview of the Discord message. Copy the formatted export to your clipboard.</p>
+              <div class="export-controls">
+                <div class="control-group">
+                  <label for="war-date">Clan War Date:</label>
+                  <input type="date" id="war-date" />
+                </div>
+                <label><input type="checkbox" id="everyone-toggle" checked /> @everyone</label>
+                <div class="btn-group">
+                  <button id="copy-export-btn" class="btn btn-ghost" disabled><i class="bi bi-clipboard"></i> Copy</button>
+                </div>
+              </div>
+              <div id="export-preview" class="export-preview"></div>
+            </div>
           </div>
         </div>
       </main>
@@ -3331,6 +3384,16 @@
       document.getElementById('war-date').addEventListener('change', updateExportPreview);
       document.getElementById('everyone-toggle').addEventListener('change', updateExportPreview);
       document.getElementById('copy-export-btn').addEventListener('click', copyExport);
+      const mapLockBtn = document.getElementById('toggleMapLockBtn');
+      const workspace = document.getElementById('warboardWorkspace');
+      if (mapLockBtn && workspace) {
+        mapLockBtn.addEventListener('click', () => {
+          const unlocked = workspace.classList.toggle('map-unlocked');
+          mapLockBtn.innerHTML = unlocked
+            ? '<i class="bi bi-unlock-fill"></i> <span>Map: Full Scroll</span>'
+            : '<i class="bi bi-lock-fill"></i> <span>Map: One-Screen</span>';
+        });
+      }
       closePlayerSelector();
       document.getElementById('buildingModal').classList.remove('open');
       document.getElementById('externalPlayerModal').classList.remove('open');
