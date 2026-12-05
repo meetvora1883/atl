@@ -8,17 +8,17 @@
        ============================================================ */
     .warboard-workspace {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
       gap: 22px;
       align-items: start;
       width: 100%;
     }
     .warboard-container {
-      width: auto;
-      height: calc(100vh - 185px);
-      min-height: 500px;
-      max-height: 780px;
-      aspect-ratio: 456 / 1013;
+      width: 100%;
+      max-width: 100%;
+      max-height: calc(100vh - 175px);
+      overflow-y: auto;
+      overflow-x: hidden;
       margin: 0 auto;
       padding: 0 !important;
       background: var(--glass);
@@ -26,20 +26,20 @@
       border-radius: var(--radius);
       display: flex;
       justify-content: center;
-      align-items: center;
+      align-items: flex-start;
       position: sticky;
       top: 84px;
       transition: all 0.25s ease;
     }
     .warboard-workspace.map-unlocked {
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
     }
     .warboard-workspace.map-unlocked .warboard-container {
       width: 100%;
-      max-width: 580px;
+      max-width: 100%;
       height: auto;
-      min-height: 0;
       max-height: none;
+      overflow: visible;
       position: static;
     }
     .warboard-export-card {
@@ -48,25 +48,32 @@
       min-width: 0;
       display: flex;
       flex-direction: column;
+      position: sticky;
+      top: 84px;
     }
     @media (max-width: 1024px) {
-      .warboard-workspace {
+      .warboard-workspace,
+      .warboard-workspace.map-unlocked {
         grid-template-columns: minmax(0, 1fr);
         gap: 18px;
       }
-      .warboard-container {
+      .warboard-container,
+      .warboard-workspace.map-unlocked .warboard-container {
         width: 100%;
-        max-width: 480px;
+        max-width: 520px;
         height: auto;
-        min-height: 0;
         max-height: none;
+        overflow: visible;
+        position: static;
+      }
+      .warboard-export-card {
         position: static;
       }
     }
     .clan-map-wrapper {
       position: relative;
       width: 100%;
-      height: 100%;
+      height: auto;
       aspect-ratio: 456 / 1013;
       background-image: url('/images/clan/map_background.png');
       background-size: 100% 100%;
