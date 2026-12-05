@@ -31,6 +31,13 @@
       position: sticky;
       top: 76px;
     }
+    body.warboard-fs-active .sidebar,
+    body.warboard-fs-active .topbar,
+    body.warboard-fs-active .bottom-nav,
+    body.warboard-fs-active .warboard-export-card,
+    body.warboard-fs-active .warboard-toolbar {
+      display: none !important;
+    }
     .warboard-container.fullscreen-map,
     .warboard-container:fullscreen {
       position: fixed !important;
@@ -41,42 +48,63 @@
       max-height: 100vh !important;
       z-index: 80 !important;
       margin: 0 !important;
-      padding: 12px !important;
+      padding: 20px 16px 32px !important;
       border: none !important;
       border-radius: 0 !important;
-      background: radial-gradient(circle at 50% 25%, #2a5588 0%, #111b3a 60%, #070a18 100%) !important;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      overscroll-behavior: contain !important;
+      align-items: flex-start !important;
+      justify-content: center !important;
+      background: radial-gradient(circle at 50% 20%, #2b588f 0%, #101a38 62%, #070a18 100%) !important;
     }
     .warboard-container.fullscreen-map .clan-map-wrapper,
     .warboard-container:fullscreen .clan-map-wrapper {
-      height: 100% !important;
-      width: auto !important;
-      max-width: 100% !important;
+      width: min(94vw, 760px) !important;
+      height: auto !important;
+      max-width: 760px !important;
+      margin: 0 auto !important;
     }
-    .warboard-fs-exit {
+    .warboard-container.fullscreen-map.fs-fit {
+      overflow-y: hidden !important;
+      align-items: center !important;
+      padding: 12px !important;
+    }
+    .warboard-container.fullscreen-map.fs-fit .clan-map-wrapper {
+      height: calc(100vh - 24px) !important;
+      width: auto !important;
+      max-width: 94vw !important;
+    }
+    .warboard-fs-controls {
       display: none;
       position: fixed;
       top: 16px;
-      right: 16px;
+      right: 20px;
       z-index: 85;
-      background: rgba(9, 12, 28, 0.85);
+      gap: 8px;
+      align-items: center;
+    }
+    .warboard-fs-btn {
+      background: rgba(9, 12, 28, 0.88);
       border: 1px solid rgba(79, 209, 255, 0.45);
       color: var(--text-primary);
       padding: 8px 14px;
       border-radius: 999px;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       font-weight: 600;
       cursor: pointer;
+      display: inline-flex;
       align-items: center;
       gap: 6px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     }
-    .warboard-fs-exit:hover {
+    .warboard-fs-btn:hover {
       border-color: var(--accent-cyan);
       color: var(--accent-cyan);
     }
-    .warboard-container.fullscreen-map .warboard-fs-exit,
-    .warboard-container:fullscreen .warboard-fs-exit {
-      display: inline-flex;
+    .warboard-container.fullscreen-map .warboard-fs-controls,
+    .warboard-container:fullscreen .warboard-fs-controls {
+      display: flex;
     }
     .warboard-workspace.map-unlocked .warboard-container {
       width: 100%;
@@ -818,9 +846,14 @@
           <div class="warboard-workspace" id="warboardWorkspace">
             <!-- MAP -->
             <div class="warboard-container" id="warboardMapContainer">
-              <button type="button" class="warboard-fs-exit" id="exitFullscreenMapBtn">
-                <i class="bi bi-fullscreen-exit"></i> Exit Full Screen (Esc)
-              </button>
+              <div class="warboard-fs-controls">
+                <button type="button" class="warboard-fs-btn" id="toggleFsFitBtn">
+                  <i class="bi bi-aspect-ratio"></i> <span>Fit Screen</span>
+                </button>
+                <button type="button" class="warboard-fs-btn" id="exitFullscreenMapBtn">
+                  <i class="bi bi-fullscreen-exit"></i> Exit (Esc)
+                </button>
+              </div>
               <div class="clan-map-wrapper" id="clanMap"></div>
             </div>
 
@@ -3474,22 +3507,31 @@
       }
       const fsBtn = document.getElementById('fullscreenMapBtn');
       const exitFsBtn = document.getElementById('exitFullscreenMapBtn');
+      const toggleFsFitBtn = document.getElementById('toggleFsFitBtn');
       const mapContainer = document.getElementById('warboardMapContainer');
       const enterMapFullscreen = () => {
         if (!mapContainer) return;
         mapContainer.classList.add('fullscreen-map');
-        document.documentElement.classList.add('modal-scroll-locked');
-        document.body.classList.add('modal-scroll-locked');
+        document.documentElement.classList.add('warboard-fs-active', 'modal-scroll-locked');
+        document.body.classList.add('warboard-fs-active', 'modal-scroll-locked');
       };
       const exitMapFullscreen = () => {
         if (!mapContainer) return;
-        mapContainer.classList.remove('fullscreen-map');
+        mapContainer.classList.remove('fullscreen-map', 'fs-fit');
+        if (toggleFsFitBtn) toggleFsFitBtn.innerHTML = '<i class="bi bi-aspect-ratio"></i> <span>Fit Screen</span>';
         if (document.fullscreenElement) {
           document.exitFullscreen().catch(() => {});
         }
-        document.documentElement.classList.remove('modal-scroll-locked');
-        document.body.classList.remove('modal-scroll-locked');
+        document.documentElement.classList.remove('warboard-fs-active', 'modal-scroll-locked');
+        document.body.classList.remove('warboard-fs-active', 'modal-scroll-locked');
       };
+      toggleFsFitBtn?.addEventListener('click', () => {
+        if (!mapContainer) return;
+        const isFit = mapContainer.classList.toggle('fs-fit');
+        toggleFsFitBtn.innerHTML = isFit
+          ? '<i class="bi bi-arrows-expand-vertical"></i> <span>Wide View</span>'
+          : '<i class="bi bi-aspect-ratio"></i> <span>Fit Screen</span>';
+      });
       fsBtn?.addEventListener('click', enterMapFullscreen);
       exitFsBtn?.addEventListener('click', exitMapFullscreen);
       document.addEventListener('keydown', (e) => {

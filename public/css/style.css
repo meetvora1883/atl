@@ -30,10 +30,10 @@ color-scheme: dark;
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; max-width: 100%; overflow-x: clip; }
 
-/* ---------- Global Custom Scrollbar (PC + Mobile) ---------- */
+/* ---------- Global Custom Scrollbar (Ultra-thin PC + Mobile) ---------- */
 *::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 4px;
+  height: 4px;
 }
 *::-webkit-scrollbar-track {
   background: rgba(12, 10, 30, 0.55);
@@ -101,11 +101,13 @@ input[type="radio"]:focus-visible {
   box-shadow: 0 0 0 3px rgba(79, 209, 255, 0.28);
 }
 
-/* ---------- Global Modal Scroll Lock (Every Modal Across App) ---------- */
+/* ---------- Global Modal Background Scroll Lock (Every Modal Across App) ---------- */
 html.modal-scroll-locked,
 body.modal-scroll-locked,
-html:has(.modal-overlay.open, .ap-modal-overlay:not([hidden]), .modal-overlay[style*="display: flex"], .modal-overlay[style*="display: block"]),
-body:has(.modal-overlay.open, .ap-modal-overlay:not([hidden]), .modal-overlay[style*="display: flex"], .modal-overlay[style*="display: block"]) {
+html.warboard-fs-active,
+body.warboard-fs-active,
+html:has(.modal-overlay.open, .ap-modal-overlay:not([hidden]), .modal-overlay[style*="display: flex"], .modal-overlay[style*="display: block"], .warboard-container.fullscreen-map),
+body:has(.modal-overlay.open, .ap-modal-overlay:not([hidden]), .modal-overlay[style*="display: flex"], .modal-overlay[style*="display: block"], .warboard-container.fullscreen-map) {
   overflow: hidden !important;
   overscroll-behavior: none !important;
 }

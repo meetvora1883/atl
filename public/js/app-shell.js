@@ -320,9 +320,10 @@
 
   // ---------- Global Modal Background Scroll Lock ----------
   function syncModalScrollLock() {
-    const modals = document.querySelectorAll('.modal-overlay, .ap-modal-overlay');
+    const modals = document.querySelectorAll('.modal-overlay, .ap-modal-overlay, .warboard-container.fullscreen-map');
     let anyOpen = false;
     modals.forEach((m) => {
+      if (m.classList.contains('fullscreen-map')) { anyOpen = true; return; }
       if (m.classList.contains('open')) { anyOpen = true; return; }
       if (m.classList.contains('ap-modal-overlay') && !m.hasAttribute('hidden')) { anyOpen = true; return; }
       const disp = m.style && m.style.display;
