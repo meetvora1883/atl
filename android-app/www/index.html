@@ -151,6 +151,23 @@
       <section id="view-settings" class="ch-view"></section>
     </main>
 
+    <!-- Warboard Building & Hero Modal -->
+    <div id="ch-wb-modal" class="ch-modal-overlay hidden" role="dialog" aria-modal="true">
+      <div class="ch-modal-card">
+        <div class="ch-modal-head">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <img id="ch-wb-modal-img" src="" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:contain;" />
+            <div>
+              <strong id="ch-wb-modal-title">Building</strong>
+              <div id="ch-wb-modal-sub" class="ch-muted">0 / 0</div>
+            </div>
+          </div>
+          <button id="ch-wb-modal-close" class="ch-icon-btn" type="button" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div id="ch-wb-modal-body" class="ch-modal-body"></div>
+      </div>
+    </div>
+
     <!-- Bottom Tab Navigation -->
     <nav class="ch-bottom-nav" aria-label="Bottom Navigation">
       <button class="ch-tab-btn active" data-route="dashboard"><i class="bi bi-speedometer2"></i><span>Home</span></button>

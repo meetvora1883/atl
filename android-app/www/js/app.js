@@ -19,11 +19,13 @@
   function toast(type, title, msg) {
     const root = document.getElementById('ch-toast-root');
     if (!root) return;
+    while (root.children.length >= 2) root.firstChild.remove();
     const el = document.createElement('div');
     el.className = `ch-toast ${type === 'ok' ? 'ok' : type === 'err' ? 'err' : ''}`;
     el.innerHTML = `<strong>${esc(title)}</strong>${msg ? `<div class="ch-muted" style="margin-top:2px;">${esc(msg)}</div>` : ''}`;
+    el.addEventListener('click', () => el.remove());
     root.appendChild(el);
-    setTimeout(() => el.remove(), 3800);
+    setTimeout(() => el.remove(), 2500);
   }
 
   function formatIst(iso) {
@@ -118,6 +120,11 @@
   }
 
   window.handleAndroidBackButton = function () {
+    const wbModal = document.getElementById('ch-wb-modal');
+    if (wbModal && !wbModal.classList.contains('hidden')) {
+      wbModal.classList.add('hidden');
+      return 'handled';
+    }
     if (document.getElementById('ch-drawer')?.classList.contains('open')) {
       closeDrawer();
       return 'handled';
@@ -198,13 +205,30 @@
     document.getElementById('dashSyncBtn')?.addEventListener('click', () => triggerSyncWithToast());
   }
 
+  let warboardTab = 'map';
+  const WARBOARD_MAP_BUILDINGS = [
+    { id: 'citadel', label: 'Citadel', x: 23.0, y: 18.0, width: 60.0, height: 22 },
+    { id: 'tower_of_foresight', label: 'Tower of Foresight', x: 0, y: 27.0, width: 40.0, height: 18.0 },
+    { id: 'tower_of_elements', label: 'Tower of Elements', x: 63.0, y: 27.0, width: 40.0, height: 18.0 },
+    { id: 'main_gate', label: 'Main Gate', x: 26.7, y: 42.0, width: 50.0, height: 16.0 },
+    { id: 'scriptorium', label: 'Scriptorium', x: 1.0, y: 55.6, width: 41.4, height: 11.0 },
+    { id: 'laboratory', label: 'Laboratory', x: 63.0, y: 55.6, width: 41.4, height: 11.0 },
+    { id: 'western_bridge', label: 'Western Bridge', x: 15.7, y: 68.5, width: 25.0, height: 7.6 },
+    { id: 'central_bridge', label: 'Central Bridge', x: 31.5, y: 61.5, width: 37.0, height: 14.6 },
+    { id: 'eastern_bridge', label: 'Eastern Bridge', x: 60.4, y: 68.5, width: 25.0, height: 7.6 },
+    { id: 'docks', label: 'Docks', x: 25.9, y: 82.0, width: 25.3, height: 7.0 },
+    { id: 'boathouse', label: 'Boathouse', x: 52.8, y: 82.0, width: 25.3, height: 7.0 },
+  ];
+
   async function renderWarboard() {
     const el = document.getElementById('view-warboard');
     if (!el) return;
     const wb = await window.CastleDB.db.warboard.get('snapshot');
+    const members = await window.CastleDB.db.members.toArray();
     const buildings = wb?.buildings || [];
     const garrison = wb?.garrison || [];
     const ungarrisoned = wb?.ungarrisoned || [];
+    const externalPlayers = wb?.externalPlayers || [];
 
     const byBuilding = {};
     for (const g of garrison) {
@@ -213,31 +237,304 @@
     }
 
     el.innerHTML = `
-      <div class="ch-card">
-        <div class="ch-card-head">
-          <h3 class="ch-card-title"><i class="bi bi-map"></i> Warboard Buildings (${buildings.length})</h3>
-          <span class="ch-muted">Ungarrisoned: ${ungarrisoned.length}</span>
-        </div>
-        ${buildings.length ? buildings.map((b) => {
-          const slots = byBuilding[b.id] || [];
-          return `
-            <div class="ch-building-card">
-              <img class="ch-building-img" src="assets/images/clan/${esc(b.id)}.png" onerror="this.src='assets/images/clan/citadel.png'" alt="" />
-              <div style="flex:1;min-width:0;">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <strong>${esc(b.name)}</strong>
-                  <span class="ch-muted">${slots.length}/${b.capacity}</span>
-                </div>
-                <div class="ch-slot-list">
-                  ${slots.length ? slots.map((s) => `
-                    <span class="ch-slot-pill">${esc(s.user_username || s.ext_name || 'Player')} ${s.user_might || s.ext_might ? `(${esc(s.user_might || s.ext_might)})` : ''}</span>
-                  `).join('') : '<span class="ch-slot-pill empty">No garrison assigned</span>'}
-                </div>
-              </div>
-            </div>`;
-        }).join('') : '<div class="ch-muted">No warboard data cached yet. Sync when online.</div>'}
+      <div class="ch-wb-tabs">
+        <button class="ch-wb-tab ${warboardTab === 'map' ? 'active' : ''}" data-wbtab="map"><i class="bi bi-map"></i> Map</button>
+        <button class="ch-wb-tab ${warboardTab === 'list' ? 'active' : ''}" data-wbtab="list"><i class="bi bi-buildings"></i> Buildings (${buildings.length})</button>
+        <button class="ch-wb-tab ${warboardTab === 'ungarrisoned' ? 'active' : ''}" data-wbtab="ungarrisoned"><i class="bi bi-person-dash"></i> Ungarrisoned (${ungarrisoned.length})</button>
+        <button class="ch-wb-tab ${warboardTab === 'export' ? 'active' : ''}" data-wbtab="export"><i class="bi bi-discord"></i> Export</button>
+        <button class="ch-wb-tab ${warboardTab === 'logs' ? 'active' : ''}" data-wbtab="logs"><i class="bi bi-clock-history"></i> Logs</button>
       </div>
+      <div id="ch-wb-content"></div>
     `;
+
+    el.querySelectorAll('[data-wbtab]').forEach((b) => {
+      b.addEventListener('click', () => {
+        warboardTab = b.dataset.wbtab;
+        renderWarboard();
+      });
+    });
+
+    const body = document.getElementById('ch-wb-content');
+
+    if (warboardTab === 'map') {
+      body.innerHTML = `
+        <div class="ch-card" style="padding:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span class="ch-muted">Tap any building to view or edit garrison</span>
+            <span class="ch-muted"><strong>${garrison.length}</strong> assigned</span>
+          </div>
+          <div class="ch-map-shell">
+            <div class="ch-clan-map" id="ch-clan-map">
+              ${WARBOARD_MAP_BUILDINGS.map((mb) => {
+                const dbB = buildings.find((x) => x.id === mb.id) || { id: mb.id, name: mb.label, capacity: 3, max_shields: 3 };
+                const slots = byBuilding[mb.id] || [];
+                const filled = slots.length;
+                const cap = dbB.capacity || 3;
+                const shieldTotal = Math.min(dbB.max_shields || cap, 9);
+                const shieldsHtml = Array.from({ length: shieldTotal }, (_, idx) =>
+                  `<img src="assets/images/clan/${idx < filled ? 'shield_gold.png' : 'shield_blank.png'}" alt="" />`
+                ).join('');
+                return `
+                  <div class="ch-map-bldg" data-bldg="${esc(mb.id)}" style="left:${mb.x}%;top:${mb.y}%;width:${mb.width}%;height:${mb.height}%;">
+                    <img class="ch-bldg-sprite" src="assets/images/clan/${esc(mb.id)}.png" alt="${esc(dbB.name)}" />
+                    <div class="ch-map-bldg-label"><span>${esc(dbB.name)} (${filled}/${cap})</span></div>
+                    <div class="ch-map-shields">${shieldsHtml}</div>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+      body.querySelectorAll('[data-bldg]').forEach((node) => {
+        node.addEventListener('click', () => openWarboardBuildingModal(node.dataset.bldg, wb, members));
+      });
+    } else if (warboardTab === 'list') {
+      body.innerHTML = `
+        <div class="ch-card">
+          ${buildings.length ? buildings.map((b) => {
+            const slots = byBuilding[b.id] || [];
+            return `
+              <div class="ch-building-card" data-bldg="${esc(b.id)}" style="cursor:pointer;">
+                <img class="ch-building-img" src="assets/images/clan/${esc(b.id)}.png" onerror="this.src='assets/images/clan/citadel.png'" alt="" />
+                <div style="flex:1;min-width:0;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <strong>${esc(b.name)}</strong>
+                    <span class="ch-muted">${slots.length}/${b.capacity}</span>
+                  </div>
+                  <div class="ch-slot-list">
+                    ${slots.length ? slots.map((s) => `
+                      <span class="ch-slot-pill">${esc(s.user_username || s.ext_name || 'Player')} ${s.user_might || s.ext_might ? `(${esc(s.user_might || s.ext_might)})` : ''}</span>
+                    `).join('') : '<span class="ch-slot-pill empty">Tap to assign garrison</span>'}
+                  </div>
+                </div>
+              </div>`;
+          }).join('') : '<div class="ch-muted">No warboard data cached yet. Sync when online.</div>'}
+        </div>
+      `;
+      body.querySelectorAll('[data-bldg]').forEach((node) => {
+        node.addEventListener('click', () => openWarboardBuildingModal(node.dataset.bldg, wb, members));
+      });
+    } else if (warboardTab === 'ungarrisoned') {
+      body.innerHTML = `
+        <div class="ch-card">
+          <div class="ch-card-head">
+            <h3 class="ch-card-title"><i class="bi bi-person-dash"></i> Ungarrisoned (${ungarrisoned.length})</h3>
+          </div>
+          ${ungarrisoned.length ? ungarrisoned.map((u) => `
+            <div class="ch-table-row">
+              <div>
+                <strong>${esc(u.user_username || u.ext_name || 'Player')}</strong>
+                <div class="ch-muted">${esc(u.player_type)}${u.user_might || u.ext_might ? ` · Might: ${esc(u.user_might || u.ext_might)}` : ''}</div>
+              </div>
+              <span class="ch-muted">${esc((u.added_at || '').slice(0, 10))}</span>
+            </div>
+          `).join('') : '<div class="ch-muted">All active players are garrisoned or list is empty.</div>'}
+        </div>
+      `;
+    } else if (warboardTab === 'export') {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      body.innerHTML = `
+        <div class="ch-card">
+          <div class="ch-card-head">
+            <h3 class="ch-card-title"><i class="bi bi-discord"></i> Discord Warboard Export</h3>
+            <button id="ch-wb-copy-btn" class="btn btn-primary btn-sm"><i class="bi bi-clipboard"></i> Copy</button>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+            <input id="ch-wb-date" type="date" class="ch-input" style="max-width:170px;" value="${todayIso}" />
+            <label style="display:flex;align-items:center;gap:6px;font-size:0.84rem;">
+              <input id="ch-wb-everyone" type="checkbox" checked /> @everyone
+            </label>
+          </div>
+          <pre id="ch-wb-export-pre" class="ch-export-pre"></pre>
+        </div>
+      `;
+      const buildExportTxt = () => {
+        const order = ['boathouse', 'docks', 'eastern_bridge', 'central_bridge', 'western_bridge', 'main_gate', 'scriptorium', 'laboratory', 'tower_of_elements', 'tower_of_foresight', 'citadel'];
+        const dVal = document.getElementById('ch-wb-date')?.value;
+        const dFmt = dVal ? new Date(dVal).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'TBD';
+        const lines = [];
+        if (document.getElementById('ch-wb-everyone')?.checked) lines.push('@everyone', '');
+        lines.push('⚔️ WARBOARD - New Setup', `📅 Clan War: ${dFmt}`, '');
+        for (const id of order) {
+          const b = buildings.find((x) => x.id === id);
+          if (!b) continue;
+          const slots = byBuilding[id] || [];
+          lines.push(`**${b.name}** (${slots.length}/${b.capacity})`);
+          if (!slots.length) lines.push('_empty_');
+          else {
+            slots.forEach((s, idx) => {
+              const nm = s.user_username || s.ext_name || 'Player';
+              const mg = s.user_might || s.ext_might;
+              lines.push(`${idx + 1}. ${nm}${mg ? ` [${mg}]` : ''}`);
+            });
+          }
+          lines.push('');
+        }
+        return lines.join('\n');
+      };
+      const updateExp = () => { document.getElementById('ch-wb-export-pre').textContent = buildExportTxt(); };
+      updateExp();
+      document.getElementById('ch-wb-date')?.addEventListener('change', updateExp);
+      document.getElementById('ch-wb-everyone')?.addEventListener('change', updateExp);
+      document.getElementById('ch-wb-copy-btn')?.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(buildExportTxt());
+          toast('ok', 'Copied', 'Discord warboard text copied!');
+        } catch (_) {
+          toast('err', 'Copy Failed', 'Select text manually.');
+        }
+      });
+    } else if (warboardTab === 'logs') {
+      body.innerHTML = `<div class="ch-card"><div class="ch-muted">Loading Warboard logs...</div></div>`;
+      try {
+        const res = await window.CastleSync.apiFetch('/api/warboard/logs?limit=25', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = await res.json();
+        const logs = d.logs || d.items || [];
+        body.innerHTML = `
+          <div class="ch-card">
+            <div class="ch-card-head"><h3 class="ch-card-title"><i class="bi bi-clock-history"></i> Recent Activity</h3></div>
+            ${logs.length ? logs.map((l) => `
+              <div class="ch-table-row">
+                <div><strong>${esc(l.action || 'update')}</strong> · ${esc(l.details || '')}<div class="ch-muted">${esc(l.actor_name || '')}</div></div>
+                <span class="ch-muted">${esc((l.created_at || '').slice(5, 16))}</span>
+              </div>
+            `).join('') : '<div class="ch-muted">No warboard logs yet.</div>'}
+          </div>
+        `;
+      } catch (err) {
+        body.innerHTML = `<div class="ch-card"><div class="ch-muted">Logs require online connection (${esc(err.message)}).</div></div>`;
+      }
+    }
+  }
+
+  async function openWarboardBuildingModal(buildingId, wb, members) {
+    const modal = document.getElementById('ch-wb-modal');
+    const titleEl = document.getElementById('ch-wb-modal-title');
+    const subEl = document.getElementById('ch-wb-modal-sub');
+    const imgEl = document.getElementById('ch-wb-modal-img');
+    const bodyEl = document.getElementById('ch-wb-modal-body');
+    if (!modal || !bodyEl) return;
+
+    const building = (wb?.buildings || []).find((b) => b.id === buildingId) || { id: buildingId, name: buildingId, capacity: 3 };
+    const slots = (wb?.garrison || []).filter((g) => g.building_id === buildingId);
+    const byPos = {};
+    for (const s of slots) byPos[s.position] = s;
+
+    imgEl.src = `assets/images/clan/${buildingId}.png`;
+    titleEl.textContent = building.name;
+    subEl.textContent = `${slots.length} / ${building.capacity} garrisoned`;
+
+    const allCandidates = [
+      ...(members || []).map((m) => ({ type: 'discord', id: m.discord_id, name: m.username, might: m.might || '' })),
+      ...(wb?.externalPlayers || []).map((e) => ({ type: 'external', id: String(e.id), name: `${e.player_name} (Ext)`, might: e.might || '' })),
+    ];
+
+    let html = '';
+    for (let i = 0; i < building.capacity; i++) {
+      const occ = byPos[i];
+      if (occ) {
+        const pname = occ.user_username || occ.ext_name || 'Player';
+        const pmight = occ.user_might || occ.ext_might || '';
+        const ptype = occ.external_player_id ? 'external' : 'discord';
+        const pid = occ.external_player_id ? occ.external_player_id : occ.discord_id;
+        html += `
+          <div class="ch-slot-card">
+            <div>
+              <strong>Slot ${i + 1}: ${esc(pname)}</strong>
+              <div class="ch-muted">${ptype === 'external' ? 'External' : 'Discord'}${pmight ? ` · Might: ${esc(pmight)}` : ''}</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-ghost btn-sm" data-view-heroes="${esc(ptype)}:${esc(pid)}:${esc(pname)}"><i class="bi bi-images"></i></button>
+              <button class="btn btn-ghost btn-sm" data-remove-slot="${i}" style="color:#fca5a5;"><i class="bi bi-trash3"></i></button>
+            </div>
+          </div>`;
+      } else {
+        html += `
+          <div class="ch-slot-card" style="flex-direction:column;align-items:stretch;">
+            <div class="ch-muted">Slot ${i + 1}: Empty</div>
+            <div style="display:flex;gap:6px;">
+              <select class="ch-input" data-slot-select="${i}" style="padding:7px 9px;font-size:0.8rem;">
+                <option value="">Select player...</option>
+                ${allCandidates.map((c) => `<option value="${esc(c.type)}|${esc(c.id)}|${esc(c.name)}">${esc(c.name)}${c.might ? ` (${esc(c.might)})` : ''}</option>`).join('')}
+              </select>
+              <button class="btn btn-primary btn-sm" data-assign-slot="${i}">Assign</button>
+            </div>
+          </div>`;
+      }
+    }
+    html += `<div id="ch-wb-hero-preview" style="margin-top:10px;"></div>`;
+    bodyEl.innerHTML = html;
+    modal.classList.remove('hidden');
+
+    bodyEl.querySelectorAll('[data-assign-slot]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const slotIdx = Number(btn.dataset.assignSlot);
+        const sel = bodyEl.querySelector(`[data-slot-select="${slotIdx}"]`);
+        if (!sel || !sel.value) return toast('err', 'Select Player', 'Choose a player first.');
+        const [playerType, rawId, rawName] = sel.value.split('|');
+        btn.disabled = true;
+        try {
+          const payload = playerType === 'external'
+            ? { buildingId, slot: slotIdx, playerType: 'external', externalPlayerId: Number(rawId) }
+            : { buildingId, slot: slotIdx, playerType: 'discord', userId: rawId, username: rawName };
+          const res = await window.CastleSync.apiFetch('/api/warboard/garrison', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+          toast('ok', 'Assigned', `${rawName} assigned to slot ${slotIdx + 1}`);
+          await window.CastleSync.syncNow();
+          const freshWb = await window.CastleDB.db.warboard.get('snapshot');
+          openWarboardBuildingModal(buildingId, freshWb, members);
+        } catch (err) {
+          toast('err', 'Assign Failed', err.message);
+          btn.disabled = false;
+        }
+      });
+    });
+
+    bodyEl.querySelectorAll('[data-remove-slot]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const slotIdx = Number(btn.dataset.removeSlot);
+        btn.disabled = true;
+        try {
+          const res = await window.CastleSync.apiFetch(`/api/warboard/garrison/${encodeURIComponent(buildingId)}/${slotIdx}`, { method: 'DELETE' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          toast('ok', 'Removed', `Slot ${slotIdx + 1} cleared`);
+          await window.CastleSync.syncNow();
+          const freshWb = await window.CastleDB.db.warboard.get('snapshot');
+          openWarboardBuildingModal(buildingId, freshWb, members);
+        } catch (err) {
+          toast('err', 'Remove Failed', err.message);
+          btn.disabled = false;
+        }
+      });
+    });
+
+    bodyEl.querySelectorAll('[data-view-heroes]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const [ptype, pid, pname] = btn.dataset.viewHeroes.split(':');
+        const box = document.getElementById('ch-wb-hero-preview');
+        box.innerHTML = `<div class="ch-muted">Loading heroes for ${esc(pname)}...</div>`;
+        const baseUrl = await window.CastleSync.prefGet('server_url', '');
+        let imgs = [];
+        try {
+          const res = await window.CastleSync.apiFetch(`/api/warboard/player/${encodeURIComponent(ptype)}/${encodeURIComponent(pid)}/heroes`);
+          if (res.ok) {
+            const d = await res.json();
+            imgs = d.images || d.heroes || [];
+          }
+        } catch (_) {}
+        if (!imgs.length) {
+          imgs = await window.CastleDB.db.heroes.filter((h) => h.player_type === ptype && (String(h.external_player_id) === pid || h.user_username === pname)).toArray();
+        }
+        box.innerHTML = imgs.length
+          ? `<strong>${esc(pname)} Heroes (${imgs.length})</strong><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px;">${imgs.map((im) => `<img src="${esc(baseUrl + im.image_path)}" style="width:100%;border-radius:10px;border:1px solid var(--ch-border);" />`).join('')}</div>`
+          : `<div class="ch-muted">No hero images uploaded for ${esc(pname)}.</div>`;
+      });
+    });
   }
 
   async function renderFlagCalls() {
@@ -728,6 +1025,13 @@
     document.getElementById('ch-sync-pill')?.addEventListener('click', () => triggerSyncWithToast());
     document.getElementById('ch-auth-btn')?.addEventListener('click', () => startDiscordLogin());
     document.getElementById('ch-banner-login-btn')?.addEventListener('click', () => startDiscordLogin());
+
+    document.getElementById('ch-wb-modal-close')?.addEventListener('click', () => {
+      document.getElementById('ch-wb-modal')?.classList.add('hidden');
+    });
+    document.getElementById('ch-wb-modal')?.addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'ch-wb-modal') e.target.classList.add('hidden');
+    });
 
     window.addEventListener('ch:branding-updated', (e) => applyBrandingToUI(e.detail));
     window.addEventListener('ch:data-updated', () => renderRoute(currentRoute));

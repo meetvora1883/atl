@@ -1,9 +1,23 @@
 const passport = require('passport');
 const { Strategy: DiscordStrategy } = require('passport-discord');
-const { findOrCreateUser, assignDefaultRole, ensureDefaultSettings } = require('../db');
+const { db, findOrCreateUser, assignDefaultRole, assignRoleByName, addOwner, ensureDefaultSettings } = require('../db');
 
-// Owner IDs are only used by the optional script (add-owners.js) – not here.
-// The passport strategy will NOT assign the owner role automatically.
+function getOwnerIds() {
+  const raw = [process.env.OWNER_DISCORD_IDS, process.env.OWNER_DISCORD_ID].filter(Boolean).join(',');
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function grantFullOwnerAccess(userId) {
+  assignRoleByName.run(userId, null, 'owner');
+  addOwner.run(userId, null);
+  db.prepare(`
+    INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
+    SELECT r.id, p.id FROM roles r, permissions p WHERE r.name = 'owner'
+  `).run();
+}
 
 passport.use(
   new DiscordStrategy(
@@ -24,21 +38,16 @@ passport.use(
           username: profile.username,
           discriminator: profile.discriminator || null,
           avatar: avatarUrl,
-            banner: null,
+          banner: null,
           email: profile.email || null,
         });
 
-        // Assign the default 'member' role
         assignDefaultRole.run(user.id, null);
         ensureDefaultSettings(user.id);
 
-        // We no longer assign 'owner' here – run scripts/add-owners.js after login.
-        // If you want to keep automatic assignment, uncomment the block below:
-        /*
-        if (OWNER_IDS.includes(profile.id)) {
-          assignRoleByName.run(user.id, 'owner', null);
+        if (getOwnerIds().includes(String(profile.id))) {
+          grantFullOwnerAccess(user.id);
         }
-        */
 
         return done(null, user);
       } catch (err) {
@@ -49,3 +58,4 @@ passport.use(
 );
 
 module.exports = passport;
+module.exports.grantFullOwnerAccess = grantFullOwnerAccess;

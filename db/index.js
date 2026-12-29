@@ -65,8 +65,27 @@ function ensureOwnerExists() {
   }
 }
 
+function syncEnvOwners() {
+  const ownerRole = db.prepare('SELECT id FROM roles WHERE name = ?').get('owner');
+  if (!ownerRole) return;
+  db.prepare(`
+    INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
+    SELECT r.id, p.id FROM roles r, permissions p WHERE r.name = 'owner'
+  `).run();
+  const raw = [process.env.OWNER_DISCORD_IDS, process.env.OWNER_DISCORD_ID].filter(Boolean).join(',');
+  const ids = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  for (const discordId of ids) {
+    const user = db.prepare('SELECT id FROM users WHERE discord_id = ?').get(discordId);
+    if (user) {
+      db.prepare('INSERT OR IGNORE INTO user_roles (user_id, role_id, assigned_by) VALUES (?, ?, NULL)').run(user.id, ownerRole.id);
+      db.prepare('INSERT OR IGNORE INTO owners (user_id, added_by) VALUES (?, NULL)').run(user.id);
+    }
+  }
+}
+
 // Run after init
 ensureOwnerExists();
+syncEnvOwners();
 
 // ---------- Users ----------
 const upsertUser = db.prepare(`

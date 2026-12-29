@@ -1,6 +1,6 @@
 <div id="hc-loading-screen" class="hc-loading-screen">
   <div class="hc-loading-logo">
-    <span class="hc-loading-dot"></span>
+    <img src="<%= typeof basePath !== 'undefined' ? basePath : '' %>/icons/icon-192x192.png" alt="" style="width:36px;height:36px;border-radius:9px;object-fit:contain;" />
     <span><%= typeof serverName !== 'undefined' ? serverName : 'Castle Hunt' %></span>
   </div>
   <div class="hc-loading-bar"><div class="hc-loading-bar-fill"></div></div>

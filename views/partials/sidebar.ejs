@@ -1,7 +1,7 @@
 <% const bp = typeof basePath !== 'undefined' ? basePath : ''; %>
 <aside class="sidebar" id="sidebar">
   <div class="sidebar-brand">
-    <span class="dot"></span>
+    <img src="<%= bp %>/icons/icon-192x192.png" alt="" style="width:28px;height:28px;border-radius:7px;object-fit:contain;flex-shrink:0;" />
     <span class="brand-text"><%= typeof serverName !== 'undefined' ? serverName : (t['app.name'] || 'Castle Hunt') %></span>
   </div>
 

@@ -111,10 +111,11 @@ router.get('/discord', (req, res, next) => {
   res.cookie('remember_pref', req.query.remember === '1' ? '1' : '0', { ...COOKIE_BASE, maxAge: 10 * 60 * 1000 });
   if (req.query.client === 'apk') {
     res.cookie('apk_client', '1', { ...COOKIE_BASE, maxAge: 10 * 60 * 1000 });
-  } else {
+  } else if (req.query.prompt !== 'consent') {
     res.clearCookie('apk_client', COOKIE_BASE);
   }
-  passport.authenticate('discord', { session: false })(req, res, next);
+  const promptMode = req.query.prompt === 'consent' ? 'consent' : 'none';
+  passport.authenticate('discord', { session: false, prompt: promptMode })(req, res, next);
 });
 
 // ── GET /auth/discord/callback ──
@@ -122,9 +123,14 @@ router.get('/discord/callback', (req, res, next) => {
   console.log('[Discord callback] Query:', req.query);
   if (!req.query.code) {
     const error = req.query.error || 'missing_code';
+    const base = res.locals.basePath || '';
+    // If user hasn't authorized yet under prompt=none, fall back to consent screen once
+    if (error === 'consent_required' || error === 'interaction_required') {
+      const apkParam = req.cookies.apk_client === '1' ? '&client=apk' : '';
+      return res.redirect(`${base}/auth/discord?prompt=consent${apkParam}`);
+    }
     console.error('[Discord OAuth] Missing code. Query:', req.query);
     recordFailedLogin.run(null, `oauth_${error}`, req.ip);
-    const base = res.locals.basePath || '';
     return res.redirect(`${base}/?login=failed&reason=` + encodeURIComponent(error));
   }
 

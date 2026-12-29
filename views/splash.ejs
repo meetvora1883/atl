@@ -7,7 +7,7 @@
   <%- include('partials/loading-screen') %>
   <div class="page">
     <nav class="splash-nav">
-      <div class="brand"><span class="dot"></span> <%= typeof serverName !== 'undefined' ? serverName : 'Castle Hunt' %></div>
+      <div class="brand"><img src="<%= typeof basePath !== 'undefined' ? basePath : '' %>/icons/icon-192x192.png" alt="" style="width:26px;height:26px;border-radius:7px;object-fit:contain;vertical-align:middle;margin-right:8px;" /> <%= typeof serverName !== 'undefined' ? serverName : 'Castle Hunt' %></div>
       <a href="<%= typeof basePath !== 'undefined' ? basePath : '' %>/auth/discord" class="btn btn-primary btn-sm">Login</a>
     </nav>
 

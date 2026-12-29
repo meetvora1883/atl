@@ -1,6 +1,6 @@
 <nav class="nav">
-  <a href="/dashboard" class="brand" style="text-decoration:none;">
-    <span class="dot"></span> <%= typeof serverName !== 'undefined' ? serverName : 'Castle Hunt' %>
+  <a href="<%= typeof basePath !== 'undefined' ? basePath : '' %>/dashboard" class="brand" style="text-decoration:none;display:inline-flex;align-items:center;gap:8px;">
+    <img src="<%= typeof basePath !== 'undefined' ? basePath : '' %>/icons/icon-192x192.png" alt="" style="width:24px;height:24px;border-radius:6px;object-fit:contain;" /> <%= typeof serverName !== 'undefined' ? serverName : 'Castle Hunt' %>
   </a>
   <div class="nav-links">
     <a href="/dashboard" class="<%= active === 'dashboard' ? 'active' : '' %>">Dashboard</a>
