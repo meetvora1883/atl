@@ -11,7 +11,7 @@
       <%- include('partials/topbar') %>
       <div class="container page-content" style="max-width:900px;">
         <div style="margin-bottom:24px;">
-          <a href="/roles" style="color:var(--text-muted); text-decoration:none;"><i class="bi bi-chevron-left"></i> Back to roles</a>
+          <a href="<%= typeof basePath !== 'undefined' ? basePath : '' %>/roles" style="color:var(--text-muted); text-decoration:none;"><i class="bi bi-chevron-left"></i> Back to roles</a>
           <h2 style="margin:8px 0 0;">Role Editor</h2>
         </div>
 
@@ -68,7 +68,7 @@
 
     async function loadRole() {
       const res = await apiFetch(`/api/roles/${roleId}`);
-      if (!res.ok) return window.location.href = '/roles';
+      if (!res.ok) return window.location.href = (window.__BASE_PATH__ || '') + '/roles';
       const role = await res.json();
       document.getElementById('role-name').value = role.name;
       document.getElementById('role-color').value = role.color;
@@ -126,7 +126,7 @@
       window.showToast('success', 'Permissions saved');
     }
 
-    function viewUsers() { window.location.href = `/users?role=${roleId}`; }
+    function viewUsers() { window.location.href = `${window.__BASE_PATH__ || ''}/users?role=${roleId}`; }
 
     loadRole();
   </script>

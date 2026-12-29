@@ -2,7 +2,7 @@
   if (typeof io === 'undefined' || window.__hcSocketClientInit) return;
   window.__hcSocketClientInit = true;
 
-  const socket = io();
+  const socket = io({ path: (window.__BASE_PATH__ || '') + '/socket.io/' });
 
   socket.on('notification', (payload) => {
     // Minimal live-notification hook. Extend this to push a toast or

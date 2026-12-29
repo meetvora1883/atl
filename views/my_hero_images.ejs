@@ -835,7 +835,7 @@
   </div>
 
   <%- include('partials/scripts') %>
-  <script src="/js/utils/imageCompressor.js"></script>
+  <script src="<%= typeof basePath !== 'undefined' ? basePath : '' %>/js/utils/imageCompressor.js"></script>
 
   <script>
     // ============================================================

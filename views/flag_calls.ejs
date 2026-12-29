@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <%- include('partials/head', { title: 'Flag Call System' }) %>
-  <link rel="stylesheet" href="/css/flag-calls.css">
+  <link rel="stylesheet" href="<%= typeof basePath !== 'undefined' ? basePath : '' %>/css/flag-calls.css">
   <!-- Pickr Monolith (local) -->
-  <link rel="stylesheet" href="/css/monolith.min.css">
+  <link rel="stylesheet" href="<%= typeof basePath !== 'undefined' ? basePath : '' %>/css/monolith.min.css">
   <!-- SortableJS -->
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
   <!-- Emoji Button (reliable, no remote database) -->
@@ -1836,13 +1836,13 @@ body,
 
   <%- include('partials/scripts') %>
   <!-- Pickr (local) -->
-  <script src="/js/pickr.min.js"></script>
+  <script src="<%= typeof basePath !== 'undefined' ? basePath : '' %>/js/pickr.min.js"></script>
   <script>
     window.__CSRF_TOKEN__ = '<%- csrfToken %>';
     window.__DISCORD_GUILD_ID__ = '<%- process.env.DISCORD_GUILD_ID || "" %>';
   </script>
-  <script src="/js/dropdown.js"></script>
-  <script src="/js/flag-calls.js"></script>
+  <script src="<%= typeof basePath !== 'undefined' ? basePath : '' %>/js/dropdown.js"></script>
+  <script src="<%= typeof basePath !== 'undefined' ? basePath : '' %>/js/flag-calls.js"></script>
 
   <!-- Emoji Button initialization -->
   <script>

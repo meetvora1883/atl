@@ -756,7 +756,7 @@
               <h1 style="margin-bottom:4px;">Warboard Logs</h1>
               <p class="text-muted" style="font-size:0.9rem;">Complete activity history for the Warboard</p>
             </div>
-            <a href="/warboard" class="btn btn-ghost btn-sm">
+            <a href="<%= typeof basePath !== 'undefined' ? basePath : '' %>/warboard" class="btn btn-ghost btn-sm">
               <i class="bi bi-arrow-left"></i> Back to Warboard
             </a>
           </div>
@@ -911,7 +911,7 @@
   </div>
 
   <!-- Socket.IO and scripts -->
-  <script src="/socket.io/socket.io.js"></script>
+  <script src="<%= typeof basePath !== 'undefined' ? basePath : '' %>/socket.io/socket.io.js"></script>
   <%- include('../partials/scripts') %>
 
   <script>

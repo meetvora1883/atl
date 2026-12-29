@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <%- include('partials/head', { title: 'Attack Planning' }) %>
-  <link rel="stylesheet" href="/css/attack-plans.css" />
+  <link rel="stylesheet" href="<%= typeof basePath !== 'undefined' ? basePath : '' %>/css/attack-plans.css" />
   <style>
     .ap-page { max-width: 1240px; margin: 0 auto; padding: 20px 24px; }
     .ap-card { background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--radius); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); padding: 20px 22px; }
@@ -290,6 +290,6 @@
   <script>
     window.__ATTACK_PLANNING__ = { csrfToken: '<%= csrfToken %>' };
   </script>
-  <script src="/js/attack-plans.js"></script>
+  <script src="<%= typeof basePath !== 'undefined' ? basePath : '' %>/js/attack-plans.js"></script>
 </body>
 </html>

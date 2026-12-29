@@ -3,14 +3,15 @@
     <img src="<%= typeof basePath !== 'undefined' ? basePath : '' %>/icons/icon-192x192.png" alt="" style="width:24px;height:24px;border-radius:6px;object-fit:contain;" /> <%= typeof serverName !== 'undefined' ? serverName : 'Castle Hunt' %>
   </a>
   <div class="nav-links">
-    <a href="/dashboard" class="<%= active === 'dashboard' ? 'active' : '' %>">Dashboard</a>
-    <a href="/profile" class="<%= active === 'profile' ? 'active' : '' %>">Profile</a>
-    <a href="/settings" class="<%= active === 'settings' ? 'active' : '' %>">Settings</a>
-    <a href="/sessions" class="<%= active === 'sessions' ? 'active' : '' %>">Sessions</a>
+    <% const bpNav = typeof basePath !== 'undefined' ? basePath : ''; %>
+    <a href="<%= bpNav %>/dashboard" class="<%= active === 'dashboard' ? 'active' : '' %>">Dashboard</a>
+    <a href="<%= bpNav %>/profile" class="<%= active === 'profile' ? 'active' : '' %>">Profile</a>
+    <a href="<%= bpNav %>/settings" class="<%= active === 'settings' ? 'active' : '' %>">Settings</a>
+    <a href="<%= bpNav %>/sessions" class="<%= active === 'sessions' ? 'active' : '' %>">Sessions</a>
     <% if (user && user.roles && user.roles.includes('owner')) { %>
-      <a href="/owner" class="<%= active === 'owner' ? 'active' : '' %>">Owner Panel</a>
+      <a href="<%= bpNav %>/owner" class="<%= active === 'owner' ? 'active' : '' %>">Owner Panel</a>
     <% } %>
-    <form action="/auth/logout" method="POST" style="display:inline;">
+    <form action="<%= bpNav %>/auth/logout" method="POST" style="display:inline;">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
       <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
     </form>

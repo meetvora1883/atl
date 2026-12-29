@@ -32,6 +32,29 @@ function init() {
     CREATE INDEX IF NOT EXISTS idx_warboard_logs_action_created ON warboard_logs(action, created_at);
     CREATE INDEX IF NOT EXISTS idx_sessions_user_revoked ON sessions(user_id, revoked_at);
   `);
+
+  // Run initial seed data ONLY ONCE (never overwrite user-modified roles/permissions on restart)
+  const alreadySeeded = db.prepare("SELECT value FROM db_meta WHERE key = 'initial_seed_v1'").get();
+  if (!alreadySeeded) {
+    const existingRoles = db.prepare('SELECT COUNT(*) AS c FROM roles').get()?.c || 0;
+    if (existingRoles === 0) {
+      const seedPath = path.join(__dirname, 'seed.sql');
+      if (fs.existsSync(seedPath)) {
+        db.exec(fs.readFileSync(seedPath, 'utf8'));
+        console.log('[DB] Applied initial seed.sql.');
+      }
+    } else {
+      // Existing DB: ensure permission definitions & settings rows exist without touching role_permissions or deleted roles
+      db.exec(`
+        INSERT OR IGNORE INTO permissions (name, description) VALUES
+          ('view_my_hero_images', 'View and manage personal hero images'),
+          ('view_user_location', 'View user IP address, ISP, geolocation and interactive map');
+        INSERT OR IGNORE INTO server_settings (id, maintenance_mode) VALUES (1, 0);
+        INSERT OR IGNORE INTO bot_settings (id, nickname, presence_text) VALUES (1, 'Castle Hunt Bot', 'Watching over the castle');
+      `);
+    }
+    db.prepare("INSERT OR REPLACE INTO db_meta (key, value) VALUES ('initial_seed_v1', '1')").run();
+  }
 }
 init();
 
@@ -68,17 +91,17 @@ function ensureOwnerExists() {
 function syncEnvOwners() {
   const ownerRole = db.prepare('SELECT id FROM roles WHERE name = ?').get('owner');
   if (!ownerRole) return;
-  db.prepare(`
-    INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
-    SELECT r.id, p.id FROM roles r, permissions p WHERE r.name = 'owner'
-  `).run();
   const raw = [process.env.OWNER_DISCORD_IDS, process.env.OWNER_DISCORD_ID].filter(Boolean).join(',');
   const ids = raw.split(',').map((s) => s.trim()).filter(Boolean);
   for (const discordId of ids) {
+    const metaKey = `owner_synced_${discordId}`;
+    const done = db.prepare('SELECT value FROM db_meta WHERE key = ?').get(metaKey);
+    if (done) continue;
     const user = db.prepare('SELECT id FROM users WHERE discord_id = ?').get(discordId);
     if (user) {
       db.prepare('INSERT OR IGNORE INTO user_roles (user_id, role_id, assigned_by) VALUES (?, ?, NULL)').run(user.id, ownerRole.id);
       db.prepare('INSERT OR IGNORE INTO owners (user_id, added_by) VALUES (?, NULL)').run(user.id);
+      db.prepare('INSERT OR REPLACE INTO db_meta (key, value) VALUES (?, ?)').run(metaKey, '1');
     }
   }
 }

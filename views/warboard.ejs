@@ -169,7 +169,7 @@
       width: auto;
       max-width: 100%;
       aspect-ratio: 456 / 1013;
-      background-image: url('/images/clan/map_background.png');
+      background-image: url('<%= typeof basePath !== "undefined" ? basePath : "" %>/images/clan/map_background.png');
       background-size: 100% 100%;
       background-repeat: no-repeat;
       background-position: center center;
@@ -833,11 +833,11 @@
             </button>
             <span class="spacer"></span>
             <button class="btn btn-primary" id="warboardLogsBtn"><i class="bi bi-clock-history"></i> Warboard Logs</button>
-            <button class="btn btn-primary" onclick="window.location.href='/api/warboard/bulk'">
+            <button class="btn btn-primary" onclick="window.location.href='<%= typeof basePath !== 'undefined' ? basePath : '' %>/api/warboard/bulk'">
               <i class="bi bi-pencil-square"></i> Bulk Edit
             </button>
             <!-- NEW: Send DM button -->
-            <button class="btn btn-primary" onclick="window.location.href='/warboard/dm'">
+            <button class="btn btn-primary" onclick="window.location.href='<%= typeof basePath !== 'undefined' ? basePath : '' %>/warboard/dm'">
               <i class="bi bi-envelope-paper"></i> Send DM
             </button>
           </div>
@@ -1075,9 +1075,9 @@
     window.__ENV__.MAX_HERO_IMAGE_SIZE = <%- process.env.MAX_HERO_IMAGE_SIZE || 5 * 1024 * 1024 %>;
   </script>
   <!-- Include the global image compressor -->
-  <script src="/js/utils/imageCompressor.js"></script>
+  <script src="<%= typeof basePath !== 'undefined' ? basePath : '' %>/js/utils/imageCompressor.js"></script>
   <!-- Include the global image viewer -->
-  <script src="/js/global-image-viewer.js"></script>
+  <script src="<%= typeof basePath !== 'undefined' ? basePath : '' %>/js/global-image-viewer.js"></script>
 
   <script>
     // ============================================================
@@ -1210,9 +1210,9 @@
       { id: 'docks', label: 'Docks', image: 'docks.png', x: 25.9, y: 82.0, width: 25.3, height: 7.0 },
       { id: 'boathouse', label: 'Boathouse', image: 'boathouse.png', x: 52.8, y: 82.0, width: 25.3, height: 7.0 }
     ];
-    const IMAGE_BASE = '/images/clan/';
-    const SHIELD_GOLD = '/images/clan/shield_gold.png';
-    const SHIELD_BLANK = '/images/clan/shield_blank.png';
+    const IMAGE_BASE = (window.__BASE_PATH__ || '') + '/images/clan/';
+    const SHIELD_GOLD = IMAGE_BASE + 'shield_gold.png';
+    const SHIELD_BLANK = IMAGE_BASE + 'shield_blank.png';
     const BUILDING_COLORS = {
       citadel: '#4a90d9',
       main_gate: '#2ecc71',
@@ -2931,7 +2931,7 @@
     // WARBOARD LOGS NAVIGATION
     // ============================================================
     document.getElementById('warboardLogsBtn').addEventListener('click', () => {
-      window.location.href = '/warboard/logs';
+      window.location.href = (window.__BASE_PATH__ || '') + '/warboard/logs';
     });
 
     // Refresh button event listener

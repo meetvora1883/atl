@@ -10,7 +10,7 @@
     <div class="main-wrap">
       <%- include('partials/topbar') %>
       <div class="container page-content" style="max-width:1000px;">
-        <a href="/users" style="color:var(--text-muted); text-decoration:none;"><i class="bi bi-chevron-left"></i> Back to users</a>
+        <a href="<%= typeof basePath !== 'undefined' ? basePath : '' %>/users" style="color:var(--text-muted); text-decoration:none;"><i class="bi bi-chevron-left"></i> Back to users</a>
 
         <div class="grid grid-2 mt-24">
           <div class="glass card">
@@ -355,7 +355,7 @@
             let errMsg = 'Failed to load user';
             try { const errData = await res.json(); errMsg = errData.error || errMsg; } catch {}
             window.showToast('error', errMsg);
-            window.location.href = '/users';
+            window.location.href = (window.__BASE_PATH__ || '') + '/users';
             return;
           }
 

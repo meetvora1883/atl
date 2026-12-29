@@ -10,13 +10,13 @@ function getOwnerIds() {
     .filter(Boolean);
 }
 
-function grantFullOwnerAccess(userId) {
+function grantFullOwnerAccess(userId, discordId) {
+  const metaKey = `owner_synced_${discordId}`;
+  const alreadySynced = db.prepare('SELECT value FROM db_meta WHERE key = ?').get(metaKey);
+  if (alreadySynced) return;
   assignRoleByName.run(userId, null, 'owner');
   addOwner.run(userId, null);
-  db.prepare(`
-    INSERT OR IGNORE INTO role_permissions (role_id, permission_id)
-    SELECT r.id, p.id FROM roles r, permissions p WHERE r.name = 'owner'
-  `).run();
+  db.prepare('INSERT OR REPLACE INTO db_meta (key, value) VALUES (?, ?)').run(metaKey, '1');
 }
 
 passport.use(
@@ -46,7 +46,7 @@ passport.use(
         ensureDefaultSettings(user.id);
 
         if (getOwnerIds().includes(String(profile.id))) {
-          grantFullOwnerAccess(user.id);
+          grantFullOwnerAccess(user.id, profile.id);
         }
 
         return done(null, user);

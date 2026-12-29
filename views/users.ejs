@@ -68,7 +68,7 @@
       document.getElementById('users-list').innerHTML = html;
     }
 
-    function viewUser(id) { window.location.href = `/user-detail?id=${id}`; }
+    function viewUser(id) { window.location.href = `${window.__BASE_PATH__ || ''}/user-detail?id=${id}`; }
 
     document.getElementById('search-input').addEventListener('keypress', (e) => {
       if (e.key === 'Enter') search();

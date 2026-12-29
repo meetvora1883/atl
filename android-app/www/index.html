@@ -49,7 +49,7 @@
       <div class="ch-field-group">
         <label for="ch-setup-url">Server / Relay URL</label>
         <div class="ch-input-row">
-          <input id="ch-setup-url" type="url" inputmode="url" autocomplete="off" placeholder="http://144.217.64.5:9339" />
+          <input id="ch-setup-url" type="url" inputmode="url" autocomplete="off" placeholder="http://144.217.64.5:9339/castle_hunt" />
           <button id="ch-setup-paste" type="button" class="btn btn-ghost btn-sm" title="Paste URL">
             <i class="bi bi-clipboard"></i>
           </button>
@@ -57,7 +57,7 @@
       </div>
 
       <div class="ch-preset-row">
-        <button type="button" class="ch-chip" data-preset="http://144.217.64.5:9339">Relay Default</button>
+        <button type="button" class="ch-chip" data-preset="http://144.217.64.5:9339/castle_hunt">Relay Default</button>
         <button type="button" class="ch-chip" data-preset="http://192.168.1.100:3227">LAN :3227</button>
         <button type="button" class="ch-chip" data-preset="http://10.0.2.2:3227">Emulator</button>
       </div>
@@ -114,15 +114,28 @@
           <div class="ch-drawer-sub" id="ch-drawer-tagline">Tactical Command Center</div>
         </div>
       </div>
-      <nav class="ch-drawer-nav">
+      <nav class="ch-drawer-nav" id="ch-drawer-nav">
         <button class="ch-nav-link active" data-route="dashboard"><i class="bi bi-speedometer2"></i><span>Dashboard</span></button>
-        <button class="ch-nav-link" data-route="warboard"><i class="bi bi-map"></i><span>Warboard</span></button>
-        <button class="ch-nav-link" data-route="flag_calls"><i class="bi bi-flag"></i><span>Flag Calls</span></button>
-        <button class="ch-nav-link" data-route="attack_plans"><i class="bi bi-crosshair"></i><span>Attack Plans</span></button>
-        <button class="ch-nav-link" data-route="members"><i class="bi bi-people"></i><span>Members</span></button>
-        <div class="ch-nav-sep"></div>
-        <button class="ch-nav-link" data-route="updates"><i class="bi bi-cloud-arrow-down"></i><span>Updates &amp; DB</span></button>
+        <button class="ch-nav-link" data-route="members" data-perm="manage_users"><i class="bi bi-people"></i><span>Members</span></button>
+        <button class="ch-nav-link" data-route="analytics" data-perm="view_analytics"><i class="bi bi-bar-chart-line"></i><span>Analytics</span></button>
+        <button class="ch-nav-link" data-route="bot" data-perm="manage_bot"><i class="bi bi-robot"></i><span>Bot Manager</span></button>
+        <button class="ch-nav-link" data-route="moderation" data-perm="moderate_members"><i class="bi bi-shield-exclamation"></i><span>Moderation</span></button>
+        <button class="ch-nav-link" data-route="events" data-perm="manage_events"><i class="bi bi-calendar-event"></i><span>Events</span></button>
+        <button class="ch-nav-link" data-route="my_hero_images" data-perm="view_my_hero_images"><i class="bi bi-images"></i><span>My Hero Images</span></button>
         <button class="ch-nav-link" data-route="settings"><i class="bi bi-gear"></i><span>Settings</span></button>
+        <button class="ch-nav-link" data-route="updates"><i class="bi bi-cloud-arrow-down"></i><span>Updates &amp; DB</span></button>
+        <button class="ch-nav-link" data-route="widgets"><i class="bi bi-layout-sidebar"></i><span>Customize</span></button>
+        <div class="ch-nav-sep"></div>
+        <button class="ch-nav-link" data-route="roles" data-perm="manage_roles"><i class="bi bi-shield-lock"></i><span>Roles</span></button>
+        <button class="ch-nav-link" data-route="users" data-perm="manage_users"><i class="bi bi-person-check"></i><span>Users</span></button>
+        <button class="ch-nav-link" data-route="languages" data-perm="manage_translations"><i class="bi bi-translate"></i><span>Language Manager</span></button>
+        <button class="ch-nav-link" data-route="warboard" data-perm="view_warboard"><i class="bi bi-map"></i><span>Warboard</span></button>
+        <button class="ch-nav-link" data-route="flag_calls" data-perm="view_flag_calls"><i class="bi bi-flag"></i><span>Flag Calls</span></button>
+        <button class="ch-nav-link" data-route="attack_plans" data-perm="view_attack_plans"><i class="bi bi-crosshair"></i><span>Attack Planning</span></button>
+        <button class="ch-nav-link" data-route="warboard_bulk" data-perm="manage_warboard"><i class="bi bi-lightning-charge"></i><span>Bulk Might</span></button>
+        <button class="ch-nav-link" data-route="warboard_dm" data-perm="manage_warboard"><i class="bi bi-send"></i><span>DM Manager</span></button>
+        <button class="ch-nav-link" data-route="console" data-perm="console_access"><i class="bi bi-terminal"></i><span>Console</span></button>
+        <button class="ch-nav-link ch-nav-owner" data-route="owner" data-perm="owner_panel"><i class="bi bi-award"></i><span>Owner Panel</span></button>
       </nav>
       <div class="ch-drawer-footer">
         <div id="ch-drawer-ver" class="ch-drawer-ver">v1.0.0</div>
@@ -143,12 +156,25 @@
       </div>
 
       <section id="view-dashboard" class="ch-view active"></section>
+      <section id="view-members" class="ch-view"></section>
+      <section id="view-analytics" class="ch-view"></section>
+      <section id="view-bot" class="ch-view"></section>
+      <section id="view-moderation" class="ch-view"></section>
+      <section id="view-events" class="ch-view"></section>
+      <section id="view-my_hero_images" class="ch-view"></section>
+      <section id="view-settings" class="ch-view"></section>
+      <section id="view-updates" class="ch-view"></section>
+      <section id="view-widgets" class="ch-view"></section>
+      <section id="view-roles" class="ch-view"></section>
+      <section id="view-users" class="ch-view"></section>
+      <section id="view-languages" class="ch-view"></section>
       <section id="view-warboard" class="ch-view"></section>
       <section id="view-flag_calls" class="ch-view"></section>
       <section id="view-attack_plans" class="ch-view"></section>
-      <section id="view-members" class="ch-view"></section>
-      <section id="view-updates" class="ch-view"></section>
-      <section id="view-settings" class="ch-view"></section>
+      <section id="view-warboard_bulk" class="ch-view"></section>
+      <section id="view-warboard_dm" class="ch-view"></section>
+      <section id="view-console" class="ch-view"></section>
+      <section id="view-owner" class="ch-view"></section>
     </main>
 
     <!-- Warboard Building & Hero Modal -->
@@ -187,6 +213,7 @@
   <script src="js/intro-engine.js"></script>
   <script src="js/syncManager.js"></script>
   <script src="js/setup-screen.js"></script>
+  <script src="js/apk-extra-views.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

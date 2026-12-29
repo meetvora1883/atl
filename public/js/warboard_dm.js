@@ -1027,7 +1027,7 @@
   let socket = null;
   function initSocket() {
     if (typeof io === 'undefined') return;
-    socket = io();
+    socket = io({ path: (window.__BASE_PATH__ || '') + '/socket.io/' });
     const dot = document.getElementById('dmcLiveDot');
     const status = document.getElementById('dmcLiveStatus');
 

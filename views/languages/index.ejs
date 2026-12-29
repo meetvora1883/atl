@@ -775,7 +775,7 @@
     function confirmExport() {
       const lang = document.getElementById('export-lang').value;
       const format = document.getElementById('export-format').value;
-      window.location.href = `/api/translations/export/${lang}?format=${format}`;
+      window.location.href = `${window.__BASE_PATH__ || ''}/api/translations/export/${lang}?format=${format}`;
       closeModal('export-modal');
     }
 

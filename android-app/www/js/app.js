@@ -146,6 +146,7 @@
       case 'members': return renderMembers();
       case 'updates': return renderUpdates();
       case 'settings': return renderSettings();
+      default: return window.CastleExtraViews?.render?.(route);
     }
   }
 
@@ -884,7 +885,53 @@
           ${token ? '<button id="ch-settings-logout-btn" class="btn btn-ghost btn-sm">Sign Out</button>' : ''}
         </div>
       </div>
+
+      <div class="ch-card">
+        <div class="ch-card-head">
+          <h3 class="ch-card-title"><i class="bi bi-sliders"></i> App &amp; Display Preferences</h3>
+        </div>
+        <div style="display:grid;gap:8px;">
+          <select id="ch-pref-lang" class="ch-input">
+            <option value="en">Language: English</option>
+            <option value="hi">Language: Hindi</option>
+            <option value="gu">Language: Gujarati</option>
+            <option value="ta">Language: Tamil</option>
+            <option value="te">Language: Telugu</option>
+            <option value="ru">Language: Russian</option>
+          </select>
+          <select id="ch-pref-tf" class="ch-input">
+            <option value="24">Time Format: 24-Hour</option>
+            <option value="12">Time Format: 12-Hour</option>
+          </select>
+          <button id="ch-pref-save-btn" class="btn btn-primary btn-sm">Save Preferences</button>
+        </div>
+      </div>
     `;
+
+    if (token) {
+      window.CastleSync.apiFetch('/api/settings').then((r) => r.ok ? r.json() : null).then((s) => {
+        if (!s) return;
+        const l = document.getElementById('ch-pref-lang');
+        const tf = document.getElementById('ch-pref-tf');
+        if (l && s.language) l.value = s.language;
+        if (tf && s.timeFormat) tf.value = s.timeFormat;
+      }).catch(() => {});
+    }
+    document.getElementById('ch-pref-save-btn')?.addEventListener('click', async () => {
+      if (!token) return toast('err', 'Sign In Required', 'Login first to save server preferences.');
+      try {
+        const res = await window.CastleSync.apiFetch('/api/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            language: document.getElementById('ch-pref-lang')?.value || 'en',
+            timeFormat: document.getElementById('ch-pref-tf')?.value || '24',
+          }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        toast('ok', 'Saved', 'Personal preferences updated.');
+      } catch (e) { toast('err', 'Save Failed', e.message); }
+    });
 
     document.getElementById('ch-switch-srv-btn')?.addEventListener('click', async () => {
       window.CastleSetup.show({ allowCancel: true, currentUrl: serverUrl === 'Not set' ? '' : serverUrl });
@@ -895,6 +942,8 @@
       await window.CastleSync.prefRemove('refresh_token');
       await window.CastleSync.prefRemove('session_id');
       await window.CastleSync.prefRemove('auth_username');
+      await window.CastleSync.prefRemove('user_profile');
+      window.CastleExtraViews?.applyDrawerPermissions?.(null);
       await updateAuthHeader();
       toast('info', 'Signed Out', 'Local cache kept intact.');
       renderSettings();
@@ -916,8 +965,32 @@
     }
   }
 
+  async function refreshUserProfile() {
+    const tok = await window.CastleSync.prefGet('access_token', '');
+    if (!tok) {
+      window.CastleExtraViews?.applyDrawerPermissions?.(null);
+      return null;
+    }
+    try {
+      const r = await window.CastleSync.apiFetch('/api/user/me');
+      if (r.ok) {
+        const me = await r.json();
+        await window.CastleSync.prefSet('user_profile', JSON.stringify(me));
+        if (me.username) await window.CastleSync.prefSet('auth_username', me.username);
+        window.CastleExtraViews?.applyDrawerPermissions?.(me);
+        return me;
+      }
+    } catch (_) {}
+    try {
+      const cached = JSON.parse(await window.CastleSync.prefGet('user_profile', 'null'));
+      window.CastleExtraViews?.applyDrawerPermissions?.(cached);
+    } catch (_) {}
+    return null;
+  }
+
   async function triggerSyncWithToast() {
     const res = await window.CastleSync.syncNow();
+    await refreshUserProfile();
     if (res.ok) {
       updateNetworkIndicator(true, res.changedTables.length ? `Synced (${res.changedTables.length})` : 'Up to date');
       toast('ok', 'Sync Complete', res.changedTables.length ? `Updated: ${res.changedTables.join(', ')}` : 'Everything is up to date.');
@@ -1041,7 +1114,25 @@
     });
   }
 
-  window.CastleApp = { toast, navigate, startDiscordLogin };
+  window.CastleApp = {
+    toast,
+    navigate,
+    startDiscordLogin,
+    esc,
+    formatIst,
+    openModal: function (title, sub, imgSrc, bodyHtml) {
+      const modal = document.getElementById('ch-wb-modal');
+      const titleEl = document.getElementById('ch-wb-modal-title');
+      const subEl = document.getElementById('ch-wb-modal-sub');
+      const imgEl = document.getElementById('ch-wb-modal-img');
+      const bodyEl = document.getElementById('ch-wb-modal-body');
+      if (titleEl) titleEl.textContent = title || '';
+      if (subEl) subEl.textContent = sub || '';
+      if (imgEl && imgSrc) imgEl.src = imgSrc;
+      if (bodyEl) bodyEl.innerHTML = bodyHtml || '';
+      modal?.classList.remove('hidden');
+    },
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);

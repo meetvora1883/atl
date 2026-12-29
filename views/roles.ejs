@@ -209,7 +209,7 @@
     }
 
     function editRole(id) {
-      window.location.href = `/role-editor?id=${id}`;
+      window.location.href = `${window.__BASE_PATH__ || ''}/role-editor?id=${id}`;
     }
 
     loadRoles();

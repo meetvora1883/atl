@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <%- include('../partials/head', { title: 'Send DM Center' }) %>
-  <link rel="stylesheet" href="/css/warboard_dm.css?v=20261205a">
+  <link rel="stylesheet" href="<%= typeof basePath !== 'undefined' ? basePath : '' %>/css/warboard_dm.css?v=20261205a">
 </head>
 <body>
   <%- include('../partials/loading-screen') %>
@@ -33,7 +33,7 @@
               <button class="btn btn-ghost" id="dmcExportBtn"><i class="bi bi-download"></i> Export</button>
               <button class="btn btn-ghost" id="dmcHistoryBtn"><i class="bi bi-clock-history"></i> History</button>
               <button class="btn btn-ghost" id="dmcSettingsBtn"><i class="bi bi-gear"></i> Settings</button>
-              <button class="btn btn-ghost" onclick="window.location.href='/warboard'"><i class="bi bi-arrow-left"></i> Back</button>
+              <button class="btn btn-ghost" onclick="window.location.href=(window.__BASE_PATH__||'')+'/warboard'"><i class="bi bi-arrow-left"></i> Back</button>
             </div>
           </div>
 
@@ -241,7 +241,7 @@
                 </div>
                 <div class="dmc-discord-preview" id="dmcDiscordPreview">
                   <div class="dmc-dp-message">
-                    <img class="dmc-dp-avatar" src="/images/avatars/default.png" alt="">
+                    <img class="dmc-dp-avatar" src="<%= typeof basePath !== 'undefined' ? basePath : '' %>/images/avatars/default.png" alt="">
                     <div class="dmc-dp-body">
                       <div class="dmc-dp-name"><%= typeof serverName !== 'undefined' ? serverName : 'Castle Hunt' %> Bot <span class="dmc-dp-bot-tag">BOT</span> <span class="dmc-dp-time" id="dmcPreviewTime"></span></div>
                       <div class="dmc-dp-text" id="dmcPreviewText">Your message preview will appear here…</div>
@@ -477,7 +477,7 @@
     window.currentUser = <%- JSON.stringify(user || {}) %>;
     window.csrfToken = window.__CSRF_TOKEN__ || '';
   </script>
-  <script src="/js/utils/imageCompressor.js"></script>
-  <script src="/js/warboard_dm.js"></script>
+  <script src="<%= typeof basePath !== 'undefined' ? basePath : '' %>/js/utils/imageCompressor.js"></script>
+  <script src="<%= typeof basePath !== 'undefined' ? basePath : '' %>/js/warboard_dm.js"></script>
 </body>
 </html>

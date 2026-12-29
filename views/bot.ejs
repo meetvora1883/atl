@@ -1778,7 +1778,7 @@
         }
 
         function getFullUrl(path) {
-          return window.location.origin + (path || '');
+          return window.location.origin + (window.__BASE_PATH__ || '') + (path || '');
         }
 
         async function copyText(text) {

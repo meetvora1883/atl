@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Maintenance · <%= typeof serverName !== 'undefined' ? serverName : 'Castle Hunt' %></title>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="<%= typeof basePath !== 'undefined' ? basePath : '' %>/css/style.css" />
 </head>
 <body>
   <div class="maintenance-page">
@@ -19,8 +19,8 @@
       </p>
       <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
         <button onclick="location.reload()" class="btn btn-primary">Retry</button>
-        <a href="/auth/logout" class="btn btn-ghost" onclick="event.preventDefault(); document.cookie.split(';').forEach(c => document.cookie = c.trim().split('=')[0]+'=;expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/'); window.location.href='/';">Go to Login</a>
-        <a href="/" class="btn btn-ghost">Go Home</a>
+        <a href="<%= typeof basePath !== 'undefined' ? basePath : '' %>/auth/logout" class="btn btn-ghost" onclick="event.preventDefault(); document.cookie.split(';').forEach(c => document.cookie = c.trim().split('=')[0]+'=;expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/'); window.location.href='<%= typeof basePath !== 'undefined' ? basePath : '' %>/';">Go to Login</a>
+        <a href="<%= typeof basePath !== 'undefined' ? basePath : '' %>/" class="btn btn-ghost">Go Home</a>
       </div>
     </div>
   </div>
