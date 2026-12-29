@@ -106,8 +106,19 @@
     document.getElementById('ch-drawer-backdrop')?.classList.remove('open');
   }
 
+  function hasPerm(perm) {
+    return Boolean(window.CastleExtraViews?.hasPerm?.(perm));
+  }
+
   function navigate(route, push = true) {
-    currentRoute = route || 'dashboard';
+    const requested = route || 'dashboard';
+    const triggerBtn = document.querySelector(`[data-route="${requested}"]`);
+    const reqPerm = triggerBtn?.dataset?.perm;
+    if (reqPerm && !hasPerm(reqPerm)) {
+      toast('err', 'Access Denied', `Missing permission: ${reqPerm}`);
+      return;
+    }
+    currentRoute = requested;
     if (push && navHistory[navHistory.length - 1] !== currentRoute) {
       navHistory.push(currentRoute);
       if (navHistory.length > 20) navHistory.shift();
@@ -431,6 +442,7 @@
       ...(wb?.externalPlayers || []).map((e) => ({ type: 'external', id: String(e.id), name: `${e.player_name} (Ext)`, might: e.might || '' })),
     ];
 
+    const canManage = hasPerm('manage_warboard');
     let html = '';
     for (let i = 0; i < building.capacity; i++) {
       const occ = byPos[i];
@@ -447,20 +459,22 @@
             </div>
             <div style="display:flex;gap:6px;">
               <button class="btn btn-ghost btn-sm" data-view-heroes="${esc(ptype)}:${esc(pid)}:${esc(pname)}"><i class="bi bi-images"></i></button>
-              <button class="btn btn-ghost btn-sm" data-remove-slot="${i}" style="color:#fca5a5;"><i class="bi bi-trash3"></i></button>
+              ${canManage ? `<button class="btn btn-ghost btn-sm" data-remove-slot="${i}" style="color:#fca5a5;"><i class="bi bi-trash3"></i></button>` : ''}
             </div>
           </div>`;
       } else {
         html += `
           <div class="ch-slot-card" style="flex-direction:column;align-items:stretch;">
             <div class="ch-muted">Slot ${i + 1}: Empty</div>
-            <div style="display:flex;gap:6px;">
-              <select class="ch-input" data-slot-select="${i}" style="padding:7px 9px;font-size:0.8rem;">
-                <option value="">Select player...</option>
-                ${allCandidates.map((c) => `<option value="${esc(c.type)}|${esc(c.id)}|${esc(c.name)}">${esc(c.name)}${c.might ? ` (${esc(c.might)})` : ''}</option>`).join('')}
-              </select>
-              <button class="btn btn-primary btn-sm" data-assign-slot="${i}">Assign</button>
-            </div>
+            ${canManage ? `
+              <div style="display:flex;gap:6px;">
+                <select class="ch-input" data-slot-select="${i}" style="padding:7px 9px;font-size:0.8rem;">
+                  <option value="">Select player...</option>
+                  ${allCandidates.map((c) => `<option value="${esc(c.type)}|${esc(c.id)}|${esc(c.name)}">${esc(c.name)}${c.might ? ` (${esc(c.might)})` : ''}</option>`).join('')}
+                </select>
+                <button class="btn btn-primary btn-sm" data-assign-slot="${i}">Assign</button>
+              </div>
+            ` : '<div class="ch-muted" style="font-size:0.75rem;">View-only access</div>'}
           </div>`;
       }
     }
@@ -545,6 +559,7 @@
     const msgs = fc?.messages || [];
     const buttons = fc?.buttons || [];
     const votes = fc?.votes || [];
+    const canManage = hasPerm('manage_flag_calls');
 
     const voteMap = {};
     for (const v of votes) voteMap[`${v.message_id}:${v.button_id}`] = v.count;
@@ -558,7 +573,7 @@
           const btns = buttons.filter((b) => b.message_id === m.id);
           return `
             <div class="ch-card" style="margin-bottom:10px;border-left:3px solid ${esc(m.embed_color || '#6366f1')};">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                 <strong>${esc(m.title)}</strong>
                 <span class="ch-muted">${m.locked ? 'Locked' : 'Open'}</span>
               </div>
@@ -566,20 +581,75 @@
               <div class="ch-slot-list" style="margin-top:10px;">
                 ${btns.map((b) => `<span class="ch-slot-pill">${esc(b.emoji || '')} ${esc(b.label)} · <strong>${voteMap[`${m.id}:${b.id}`] || 0}</strong></span>`).join('')}
               </div>
+              ${canManage ? `
+                <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                  <button class="btn btn-ghost btn-sm" data-fc-lock="${esc(m.id)}" data-locked="${m.locked ? '1' : '0'}">${m.locked ? 'Unlock' : 'Lock'}</button>
+                  <button class="btn btn-primary btn-sm" data-fc-send="${esc(m.id)}"><i class="bi bi-send"></i> Send / Refresh</button>
+                </div>
+              ` : ''}
             </div>`;
         }).join('') : '<div class="ch-muted">No flag calls cached yet.</div>'}
       </div>
     `;
+    if (canManage) {
+      el.querySelectorAll('[data-fc-lock]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const locked = btn.dataset.locked === '1';
+          try {
+            const res = await window.CastleSync.apiFetch(`/api/flag-calls/messages/${encodeURIComponent(btn.dataset.fcLock)}/${locked ? 'unlock' : 'lock'}`, { method: 'POST' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            toast('ok', 'Updated', locked ? 'Flag call unlocked.' : 'Flag call locked.');
+            await window.CastleSync.syncNow();
+            renderFlagCalls();
+          } catch (e) { toast('err', 'Failed', e.message); }
+        });
+      });
+      el.querySelectorAll('[data-fc-send]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          try {
+            const res = await window.CastleSync.apiFetch(`/api/flag-calls/messages/${encodeURIComponent(btn.dataset.fcSend)}/send`, { method: 'POST' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            toast('ok', 'Sent', 'Flag call posted to Discord.');
+          } catch (e) { toast('err', 'Failed', e.message); }
+        });
+      });
+    }
   }
 
   async function renderAttackPlans() {
     const el = document.getElementById('view-attack_plans');
     if (!el) return;
     const ap = await window.CastleDB.db.attack_plans.get('snapshot');
+    const wb = await window.CastleDB.db.warboard.get('snapshot');
+    const members = await window.CastleDB.db.members.toArray();
     const plans = ap?.plans || [];
     const backups = ap?.backups || [];
+    const buildings = wb?.buildings || [];
+    const canManage = hasPerm('manage_attack_plans');
 
     el.innerHTML = `
+      ${canManage ? `
+        <div class="ch-card">
+          <div class="ch-card-head"><h3 class="ch-card-title"><i class="bi bi-plus-circle"></i> Assign Attack Slot</h3></div>
+          <div class="ch-form-grid">
+            <select id="ch-ap-bldg" class="ch-input">
+              ${buildings.map((b) => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}
+            </select>
+            <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;">
+              <input id="ch-ap-pos" type="number" min="1" class="ch-input" value="1" placeholder="Slot #" />
+              <select id="ch-ap-user" class="ch-input">
+                <option value="">Select attacker...</option>
+                ${members.map((m) => `<option value="${esc(m.discord_id)}">${esc(m.username)}</option>`).join('')}
+              </select>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <input id="ch-ap-our" class="ch-input" placeholder="Our Might (opt)" />
+              <input id="ch-ap-opp" class="ch-input" placeholder="Opponent Might (opt)" />
+            </div>
+            <button id="ch-ap-add" class="btn btn-primary btn-sm">Add Assignment</button>
+          </div>
+        </div>
+      ` : ''}
       <div class="ch-card">
         <div class="ch-card-head">
           <h3 class="ch-card-title"><i class="bi bi-crosshair"></i> Attack Plans (${plans.length})</h3>
@@ -591,10 +661,48 @@
               <strong>${esc(p.building_name)} · Slot ${Number(p.position) + 1}</strong>
               <div class="ch-muted">${esc(p.username)} · Might: ${esc(p.our_might || p.stored_might || '—')} vs ${esc(p.opponent_might || '—')}</div>
             </div>
+            ${canManage ? `<button class="btn btn-ghost btn-sm" style="color:#fca5a5;" data-ap-del="${esc(p.building_id)}:${esc(p.position)}"><i class="bi bi-trash3"></i></button>` : ''}
           </div>
         `).join('') : '<div class="ch-muted">No attack plans cached yet.</div>'}
       </div>
     `;
+    if (canManage) {
+      document.getElementById('ch-ap-add')?.addEventListener('click', async () => {
+        const buildingId = document.getElementById('ch-ap-bldg')?.value;
+        const pos = Math.max(0, (Number(document.getElementById('ch-ap-pos')?.value) || 1) - 1);
+        const userId = document.getElementById('ch-ap-user')?.value;
+        if (!buildingId || !userId) return toast('err', 'Required', 'Choose building and player.');
+        try {
+          const res = await window.CastleSync.apiFetch('/api/attack-plans', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              buildingId,
+              position: pos,
+              userId,
+              ourMight: document.getElementById('ch-ap-our')?.value.trim() || null,
+              opponentMight: document.getElementById('ch-ap-opp')?.value.trim() || null,
+            }),
+          });
+          if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+          toast('ok', 'Assigned', 'Attack plan updated.');
+          await window.CastleSync.syncNow();
+          renderAttackPlans();
+        } catch (e) { toast('err', 'Failed', e.message); }
+      });
+      el.querySelectorAll('[data-ap-del]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const [bid, pos] = b.dataset.apDel.split(':');
+          try {
+            const res = await window.CastleSync.apiFetch(`/api/attack-plans/${encodeURIComponent(bid)}/${encodeURIComponent(pos)}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            toast('ok', 'Removed', 'Attack slot cleared.');
+            await window.CastleSync.syncNow();
+            renderAttackPlans();
+          } catch (e) { toast('err', 'Failed', e.message); }
+        });
+      });
+    }
   }
 
   async function renderMembers() {
@@ -1081,6 +1189,12 @@
       } else {
         document.getElementById('ch-app')?.classList.remove('hidden');
         await updateAuthHeader();
+        try {
+          const cached = JSON.parse(await window.CastleSync.prefGet('user_profile', 'null'));
+          window.CastleExtraViews?.applyDrawerPermissions?.(cached);
+        } catch (_) {
+          window.CastleExtraViews?.applyDrawerPermissions?.(null);
+        }
         navigate('dashboard', false);
         triggerSyncWithToast();
       }

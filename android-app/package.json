@@ -1,6 +1,6 @@
 {
   "name": "castle-hunt-android",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Castle Hunt Offline-First Capacitor Android App",
   "scripts": {

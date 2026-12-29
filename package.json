@@ -1,6 +1,6 @@
 {
   "name": "castle-hunt-dashboard",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Castle Hunt - White-Label Tactical Command Center & Android APK Ecosystem",
   "main": "server.js",
   "scripts": {

@@ -3,6 +3,20 @@
 (function (window) {
   'use strict';
 
+  let currentProfile = null;
+  function hasPerm(perm) {
+    if (!currentProfile) return false;
+    const roles = Array.isArray(currentProfile.roles) ? currentProfile.roles : [];
+    const perms = Array.isArray(currentProfile.permissions) ? currentProfile.permissions : [];
+    if (currentProfile.isOwner || roles.includes('owner')) return true;
+    return perms.includes(perm);
+  }
+  function isOwnerUser() {
+    if (!currentProfile) return false;
+    const roles = Array.isArray(currentProfile.roles) ? currentProfile.roles : [];
+    return Boolean(currentProfile.isOwner || roles.includes('owner'));
+  }
+
   function app() { return window.CastleApp || {}; }
   function esc(v) { return app().esc ? app().esc(v) : String(v ?? ''); }
   function toast(t, title, msg) { return app().toast?.(t, title, msg); }
@@ -287,7 +301,7 @@
               <img src="${esc(baseUrl + im.image_path)}" alt="Hero" />
               <div style="padding:6px 8px;display:flex;justify-content:space-between;align-items:center;">
                 <span class="ch-muted">${esc((im.created_at || '').slice(0, 10))}</span>
-                <button class="btn btn-ghost btn-sm" data-del-hero="${esc(im.id)}"><i class="bi bi-trash3"></i></button>
+                ${hasPerm('manage_warboard') ? `<button class="btn btn-ghost btn-sm" data-del-hero="${esc(im.id)}"><i class="bi bi-trash3"></i></button>` : ''}
               </div>
             </div>
           `).join('')}</div>` : '<div class="ch-muted">No hero images uploaded yet.</div>'}
@@ -453,8 +467,8 @@
           `).join('')}
         </div>
         <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
-          <button id="ch-re-save" class="btn btn-primary btn-sm">Save Role &amp; Permissions</button>
-          <button id="ch-re-del" class="btn btn-ghost btn-sm" style="color:#fca5a5;">Delete Role</button>
+          ${(!role.is_protected || isOwnerUser()) ? '<button id="ch-re-save" class="btn btn-primary btn-sm">Save Role &amp; Permissions</button>' : '<span class="ch-muted">Protected role: owner only</span>'}
+          ${(!role.is_protected && !['owner', 'member'].includes(role.name)) ? '<button id="ch-re-del" class="btn btn-ghost btn-sm" style="color:#fca5a5;">Delete Role</button>' : ''}
         </div>
       `;
       app().openModal(`Role: ${role.name}`, `ID #${role.id}`, 'assets/icons/icon-192x192.png', body);
@@ -538,24 +552,28 @@
         <strong>Assigned Roles</strong>
         <div class="ch-slot-list" style="margin:8px 0 12px;">
           ${(u.roles || []).map((rn) => `
-            <span class="ch-badge-pill">${esc(rn)} ${rn !== 'owner' ? `<button class="btn btn-ghost btn-sm" style="padding:0 4px;" data-rm-urole="${esc(rn)}">&times;</button>` : ''}</span>
+            <span class="ch-badge-pill">${esc(rn)} ${rn !== 'owner' && (hasPerm('manage_user_roles') || hasPerm('manage_users')) ? `<button class="btn btn-ghost btn-sm" style="padding:0 4px;" data-rm-urole="${esc(rn)}">&times;</button>` : ''}</span>
           `).join('')}
         </div>
-        <div style="display:flex;gap:8px;margin-bottom:12px;">
-          <select id="ch-add-urole-sel" class="ch-input">
-            ${allRoles.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}
-          </select>
-          <button id="ch-add-urole-btn" class="btn btn-primary btn-sm">Add Role</button>
-        </div>
-        <div style="display:flex;gap:8px;margin-bottom:12px;">
-          <button id="ch-u-ban-btn" class="btn btn-ghost btn-sm" style="color:${u.banned ? '#86efac' : '#fca5a5'};">${u.banned ? 'Unban User' : 'Ban User'}</button>
-        </div>
+        ${(hasPerm('manage_user_roles') || hasPerm('manage_users')) ? `
+          <div style="display:flex;gap:8px;margin-bottom:12px;">
+            <select id="ch-add-urole-sel" class="ch-input">
+              ${allRoles.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}
+            </select>
+            <button id="ch-add-urole-btn" class="btn btn-primary btn-sm">Add Role</button>
+          </div>
+        ` : ''}
+        ${hasPerm('ban_users') ? `
+          <div style="display:flex;gap:8px;margin-bottom:12px;">
+            <button id="ch-u-ban-btn" class="btn btn-ghost btn-sm" style="color:${u.banned ? '#86efac' : '#fca5a5'};">${u.banned ? 'Unban User' : 'Ban User'}</button>
+          </div>
+        ` : ''}
         <strong>Active Sessions (${(u.sessions || []).length})</strong>
         <div style="margin-top:6px;">
           ${(u.sessions || []).map((s) => `
             <div class="ch-table-row">
               <span>${esc(s.os || 'Unknown')} · ${esc(s.browser || 'Client')}</span>
-              <button class="btn btn-ghost btn-sm" data-rev-sess="${esc(s.id)}">Revoke</button>
+              ${hasPerm('manage_sessions') ? `<button class="btn btn-ghost btn-sm" data-rev-sess="${esc(s.id)}">Revoke</button>` : ''}
             </div>
           `).join('') || '<div class="ch-muted">No active sessions.</div>'}
         </div>
@@ -798,20 +816,21 @@
     });
   }
 
-  // ── Drawer permission filtering ──
+  // ── Drawer & Bottom Nav permission filtering ──
   function applyDrawerPermissions(profile) {
+    currentProfile = profile || null;
     const perms = Array.isArray(profile?.permissions) ? profile.permissions : null;
     const roles = Array.isArray(profile?.roles) ? profile.roles : [];
-    const isOwner = Boolean(profile?.isOwner || roles.includes('owner') || (perms && perms.includes('owner_panel')));
+    const isOwner = Boolean(profile?.isOwner || roles.includes('owner'));
 
-    document.querySelectorAll('#ch-drawer-nav [data-perm]').forEach((btn) => {
+    document.querySelectorAll('[data-perm]').forEach((btn) => {
       const req = btn.dataset.perm;
-      if (!perms) {
-        btn.style.display = '';
+      if (!profile || !perms) {
+        btn.style.display = 'none';
         return;
       }
       if (req === 'owner_panel') {
-        btn.style.display = isOwner ? '' : 'none';
+        btn.style.display = (isOwner || perms.includes('owner_panel')) ? '' : 'none';
       } else {
         btn.style.display = (isOwner || perms.includes(req)) ? '' : 'none';
       }
@@ -837,5 +856,5 @@
     }
   }
 
-  window.CastleExtraViews = { render, applyDrawerPermissions };
+  window.CastleExtraViews = { render, applyDrawerPermissions, hasPerm, isOwnerUser };
 })(window);
