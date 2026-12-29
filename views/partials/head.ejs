@@ -1,6 +1,6 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title><%= typeof title !== 'undefined' ? title + ' · HyperCity' : 'HyperCity Dashboard' %></title>
+<title><%= typeof title !== 'undefined' ? title + ' · ' + (typeof serverName !== 'undefined' ? serverName : 'Castle Hunt') : (typeof serverName !== 'undefined' ? serverName : 'Castle Hunt') %></title>
 
 <!-- CSRF token – set both as meta tag and global variable -->
 <meta name="csrf-token" content="<%= csrfToken %>" />
@@ -12,7 +12,16 @@
 
 <!-- ===== PWA Manifest & Icons ===== -->
 <link rel="manifest" href="/manifest.json" />
-<meta name="theme-color" content="#0a0716" />
+<meta name="theme-color" content="<%= typeof primaryColor !== 'undefined' ? primaryColor : '#6366f1' %>" />
+<script>
+  window.__APP_BRANDING__ = <%- JSON.stringify({
+    serverName: typeof serverName !== 'undefined' ? serverName : 'Castle Hunt',
+    serverTagline: typeof serverTagline !== 'undefined' ? serverTagline : 'Tactical Command Center',
+    primaryColor: typeof primaryColor !== 'undefined' ? primaryColor : '#6366f1',
+    githubOwner: typeof githubOwner !== 'undefined' ? githubOwner : 'meetvora1883',
+    githubRepo: typeof githubRepo !== 'undefined' ? githubRepo : 'atl'
+  }) %>;
+</script>
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/icons/icon.svg" />
 

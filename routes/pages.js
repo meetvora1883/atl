@@ -4,7 +4,7 @@ const { requireAuth } = require('../middleware/auth');
 const { requireRole, requirePermission } = require('../middleware/roles');
 const { db, listUsers, listActiveSessions, listAllActiveSessions } = require('../db');
 
-const DOMAIN = process.env.DOMAIN || 'http://localhost:6297';
+const DOMAIN = process.env.DOMAIN || `http://localhost:${process.env.LOCAL_PORT || process.env.PORT || 3227}`;
 
 // Safe query wrappers with logging
 function safeQuery(stmt, ...params) {
@@ -205,7 +205,7 @@ router.get('/my-hero-images', requireAuth, requirePermission('view_my_hero_image
 // ---- Flag Calls (requires view_flag_calls) ----
 router.get('/flag-calls', requireAuth, requirePermission('view_flag_calls'), (req, res) => {
   res.render('flag_calls', {
-    domain: process.env.DOMAIN || 'http://localhost:6297',
+    domain: DOMAIN,
     user: req.user,
     csrfToken: res.locals.csrfToken,
     active: 'flag_calls'
@@ -215,7 +215,7 @@ router.get('/flag-calls', requireAuth, requirePermission('view_flag_calls'), (re
 // ---- Warboard Logs (requires view_warboard) ----
 router.get('/warboard/logs', requireAuth, requirePermission('view_warboard'), (req, res) => {
   res.render('warboard/warboard_logs', {
-    domain: process.env.DOMAIN || 'http://localhost:6297',
+    domain: DOMAIN,
     user: req.user,
     csrfToken: res.locals.csrfToken,
     active: 'warboard'
@@ -225,10 +225,20 @@ router.get('/warboard/logs', requireAuth, requirePermission('view_warboard'), (r
 // ---- Send DM Center (requires manage_warboard) ----
 router.get('/warboard/dm', requireAuth, requirePermission('manage_warboard'), (req, res) => {
   res.render('warboard/warboard_dm', {
-    domain: process.env.DOMAIN || 'http://localhost:6297',
+    domain: DOMAIN,
     user: req.user,
     csrfToken: res.locals.csrfToken,
     active: 'warboard'
+  });
+});
+
+// ---- Updates & Relay Status ----
+router.get('/updates', requireAuth, (req, res) => {
+  res.render('updates', {
+    domain: DOMAIN,
+    user: req.user,
+    csrfToken: res.locals.csrfToken,
+    active: 'updates'
   });
 });
 

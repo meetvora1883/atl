@@ -1699,8 +1699,8 @@ body,
           </div>
           <div class="discord-preview">
             <div class="header">
-              <div class="avatar">H</div>
-              <span class="name">HyperCity Bot</span>
+              <div class="avatar"><%= (typeof serverName !== 'undefined' ? serverName : 'C').charAt(0).toUpperCase() %></div>
+              <span class="name"><%= typeof serverName !== 'undefined' ? serverName : 'Castle Hunt' %> Bot</span>
               <span class="timestamp" id="previewTimestamp">Today at 5:32 PM</span>
             </div>
             <div class="embed" id="previewEmbed">

@@ -18,8 +18,16 @@ function hydrateUser(user) {
   return user;
 }
 
+function extractBearerToken(req) {
+  const auth = req.headers && req.headers.authorization;
+  if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
+    return auth.slice(7).trim();
+  }
+  return null;
+}
+
 function loadUserFromToken(req, res) {
-  const token = req.cookies && req.cookies.access_token;
+  const token = extractBearerToken(req) || (req.cookies && req.cookies.access_token);
   if (token) {
     const { payload, expired } = verifyAccessToken(token);
     if (payload && !expired) {
@@ -30,9 +38,9 @@ function loadUserFromToken(req, res) {
     }
   }
 
-  // Fallback: seamlessly refresh access_token from valid refresh_token + session_id cookies
-  const rawRefresh = req.cookies && req.cookies.refresh_token;
-  const sessionId = req.cookies && req.cookies.session_id;
+  // Fallback: seamlessly refresh access_token from valid refresh_token + session_id (cookies or headers)
+  const rawRefresh = (req.cookies && req.cookies.refresh_token) || req.headers['x-refresh-token'];
+  const sessionId = (req.cookies && req.cookies.session_id) || req.headers['x-session-id'];
   if (rawRefresh && sessionId) {
     const { session } = getSessionByRawToken(hashToken(rawRefresh));
     if (session && String(session.id) === String(sessionId) && !session.revoked_at && parseUtcDate(session.expires_at) >= new Date()) {

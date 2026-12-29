@@ -1,11 +1,44 @@
 const express = require('express');
 const router = express.Router();
 const { db } = require('../../db');
+const { requireAuth } = require('../../middleware/auth');
 const { requirePermission } = require('../../middleware/roles');
 const { getRoutes } = require('../../utils/routeScanner');
+const relayClient = require('../../services/relayClient');
+const { getSyncManifest } = require('./sync');
+const pkg = require('../../package.json');
+
+// ── PUBLIC: GET /api/system/branding ──
+router.get('/branding', (req, res) => {
+  res.json({
+    serverName: process.env.SERVER_NAME || 'Castle Hunt',
+    serverTagline: process.env.SERVER_TAGLINE || 'Tactical Command Center',
+    primaryColor: process.env.APP_PRIMARY_COLOR || '#6366f1',
+    githubOwner: process.env.GITHUB_OWNER || 'meetvora1883',
+    githubRepo: process.env.GITHUB_REPO || 'atl',
+    serverVersion: pkg.version || '1.0.0',
+    dbSchemaVersion: '1.0.0',
+    serverTime: new Date().toISOString(),
+  });
+});
+
+// ── PUBLIC (safe status only): GET /api/system/relay-status ──
+router.get('/relay-status', (req, res) => {
+  res.json(relayClient.getStatus());
+});
+
+// ── AUTHENTICATED: GET /api/system/sync-manifest ──
+router.get('/sync-manifest', requireAuth, (req, res) => {
+  try {
+    res.json(getSyncManifest(req.user.id));
+  } catch (err) {
+    console.error('[System] Sync manifest error:', err);
+    res.status(500).json({ error: 'Failed to generate sync manifest' });
+  }
+});
 
 // ── GET /api/system ──
-router.get('/', requirePermission('manage_bot'), (req, res) => {
+router.get('/', requireAuth, requirePermission('manage_bot'), (req, res) => {
   try {
     const dbSize = db.prepare('PRAGMA page_count').get()?.page_count * 4096 || 0;
     const dbSizeMB = (dbSize / 1024 / 1024).toFixed(2);
@@ -24,6 +57,8 @@ router.get('/', requirePermission('manage_bot'), (req, res) => {
       dbSize: dbSizeMB + ' MB',
       env: process.env.NODE_ENV || 'development',
       pid: process.pid,
+      serverName: process.env.SERVER_NAME || 'Castle Hunt',
+      relay: relayClient.getStatus(),
     });
   } catch (err) {
     console.error('System info error:', err);
@@ -32,7 +67,7 @@ router.get('/', requirePermission('manage_bot'), (req, res) => {
 });
 
 // ── GET /api/system/routes ──
-router.get('/routes', requirePermission('console_access'), (req, res) => {
+router.get('/routes', requireAuth, requirePermission('console_access'), (req, res) => {
   try {
     const forceRefresh = req.query.refresh === 'true';
     const data = getRoutes(forceRefresh);

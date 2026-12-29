@@ -1,0 +1,26 @@
+{
+  "name": "castle-hunt-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Castle Hunt Offline-First Capacitor Android App",
+  "scripts": {
+    "sync:assets": "node sync-assets.js",
+    "cap:sync": "node sync-assets.js && npx cap sync android",
+    "apk:debug": "cd android && gradlew.bat assembleDebug",
+    "apk:release": "cd android && gradlew.bat assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/app": "^6.0.1",
+    "@capacitor/browser": "^6.0.2",
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/preferences": "^6.0.2",
+    "@capacitor/splash-screen": "^6.0.2",
+    "@capacitor/status-bar": "^6.0.1",
+    "bootstrap-icons": "^1.11.3",
+    "dexie": "^4.0.10"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}

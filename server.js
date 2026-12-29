@@ -85,6 +85,8 @@ const { syncGuildMembers } = require('./routes/api/warboard');
 const securityHeaders = require('./middleware/security-headers');
 const { apiRateLimiter, authRateLimiter, blockIfFlagged } = require('./middleware/rate-limit');
 const securityRoutes = require('./routes/security');
+const syncApi = require('./routes/api/sync');
+const relayClient = require('./services/relayClient');
 
 // ── Button Handlers ──
 const buttonHandlers = [
@@ -135,10 +137,78 @@ if (
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
+// ── Dynamic White-Label Branding (driven by .env) ──
+app.use((req, res, next) => {
+  const serverName = (process.env.SERVER_NAME || 'Castle Hunt').trim();
+  const serverTagline = (process.env.SERVER_TAGLINE || 'Tactical Command Center').trim();
+  const primaryColor = (process.env.APP_PRIMARY_COLOR || '#6366f1').trim();
+  const githubOwner = (process.env.GITHUB_OWNER || 'meetvora1883').trim();
+  const githubRepo = (process.env.GITHUB_REPO || 'atl').trim();
+
+  res.locals.serverName = serverName;
+  res.locals.serverTagline = serverTagline;
+  res.locals.primaryColor = primaryColor;
+  res.locals.githubOwner = githubOwner;
+  res.locals.githubRepo = githubRepo;
+  next();
+});
+
+// ── CORS for Offline-First Capacitor APK & Relay Clients ──
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  const allowedLocal = !origin ||
+    origin === 'http://localhost' ||
+    origin === 'https://localhost' ||
+    origin === 'capacitor://localhost' ||
+    origin.startsWith('http://localhost:') ||
+    origin.startsWith('http://127.0.0.1') ||
+    (process.env.DOMAIN && origin === process.env.DOMAIN);
+
+  if (origin && (allowedLocal || req.path.startsWith('/api/') || req.path.startsWith('/auth/'))) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-csrf-token, x-refresh-token, x-session-id, X-Client-Platform');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+  }
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(204);
+  }
+  next();
+});
+
 app.use(compression());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+
+// Dynamic PWA manifest reflecting .env SERVER_NAME / APP_PRIMARY_COLOR
+app.get('/manifest.json', (req, res) => {
+  const serverName = (process.env.SERVER_NAME || 'Castle Hunt').trim();
+  const shortName = serverName.split(/\s+/).map((w) => w[0]).join('').toUpperCase().slice(0, 4) || 'CH';
+  const primaryColor = (process.env.APP_PRIMARY_COLOR || '#6366f1').trim();
+  res.setHeader('Cache-Control', 'no-cache');
+  res.json({
+    lang: 'en',
+    dir: 'ltr',
+    id: '/',
+    name: serverName,
+    short_name: shortName,
+    description: process.env.SERVER_TAGLINE || 'Tactical Command Center',
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    orientation: 'portrait-primary',
+    background_color: '#050508',
+    theme_color: primaryColor,
+    prefer_related_applications: false,
+    categories: ['productivity'],
+    icons: [
+      { src: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+      { src: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+    ],
+  });
+});
 app.use('/uploads', express.static(path.join(__dirname, 'public', 'uploads'), { maxAge: '365d', immutable: true }));
 app.use('/images', express.static(path.join(__dirname, 'public', 'images'), { maxAge: '30d' }));
 app.use('/icons', express.static(path.join(__dirname, 'public', 'icons'), { maxAge: '30d' }));
@@ -213,7 +283,8 @@ app.use('/api/users', requireAuth, userRolesApi);
 app.use('/api/permissions', requireAuth, permissionsApi);
 app.use('/api/users', requireAuth, usersApi);
 app.use('/api/console', requireAuth, consoleApi);
-app.use('/api/system', requireAuth, systemApi);
+app.use('/api/system', systemApi);
+app.use('/api/sync', requireAuth, syncApi);
 app.use('/api/db', requireAuth, dbApi);
 app.use('/api/warboard', requireAuth, warboardApi);
 app.use('/api/warboard', requireAuth, dmApi);
@@ -254,11 +325,12 @@ app.set('io', io);
 const { seedCommands } = require('./routes/api/commands');
 seedCommands();
 
-const PORT = process.env.PORT || 6297;
+const PORT = parseInt(process.env.LOCAL_PORT || process.env.PORT || '3227', 10) || 3227;
 const HOST = process.env.HOST || '0.0.0.0';
 server.listen(PORT, HOST, () => {
+  const brand = process.env.SERVER_NAME || 'Castle Hunt';
   console.log(`\n╔════════════════════════════════════════╗`);
-  console.log(`║  🎪 HyperCity Dashboard Starting  🎪  ║`);
+  console.log(`║  🏰 ${brand} Server Starting`);
   console.log(`╠════════════════════════════════════════╣`);
   console.log(`║  URL: ${process.env.DOMAIN || `http://localhost:${PORT}`}`);
   console.log(`║  Port: ${PORT}`);
@@ -274,6 +346,8 @@ server.listen(PORT, HOST, () => {
   syncGuildMembers();
   setInterval(syncGuildMembers, 5 * 60 * 1000);
   console.log(color.gray('[Warboard] Guild member sync scheduled every 5 minutes.'));
+
+  relayClient.start();
 });
 
 // ============================================================

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('partials/head', { title: 'Updates & Relay' }) %>
+</head>
+<body>
+  <%- include('partials/loading-screen') %>
+  <div class="app-shell">
+    <%- include('partials/sidebar', { active: 'updates' }) %>
+    <div class="main-wrap">
+      <%- include('partials/topbar') %>
+      <main class="page-content">
+        <div class="container">
+          <div style="margin-bottom: 24px;">
+            <h1 style="margin:0; font-size: 1.7rem;">Updates &amp; Relay</h1>
+            <p class="text-muted" style="margin: 6px 0 0;">Latest Android APK releases from GitHub &amp; live WebSocket Relay telemetry.</p>
+          </div>
+
+          <div class="grid grid-2 mb-24">
+            <div class="glass card">
+              <div class="flex-between" style="margin-bottom: 14px;">
+                <h3 class="section-title" style="margin:0;"><i class="bi bi-android2"></i> Android APK Releases</h3>
+                <button id="webCheckReleaseBtn" class="btn btn-ghost btn-sm"><i class="bi bi-arrow-clockwise"></i> Check</button>
+              </div>
+              <div id="webReleaseBody" class="text-muted" style="font-size: 0.9rem;">Checking GitHub Releases...</div>
+            </div>
+
+            <div class="glass card">
+              <div class="flex-between" style="margin-bottom: 14px;">
+                <h3 class="section-title" style="margin:0;"><i class="bi bi-diagram-3"></i> Relay Tunnel Status</h3>
+                <button id="webRefreshRelayBtn" class="btn btn-ghost btn-sm"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+              </div>
+              <div id="webRelayBody" class="text-muted" style="font-size: 0.9rem;">Loading relay status...</div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <%- include('partials/scripts') %>
+  <script>
+    (function () {
+      const b = window.__APP_BRANDING__ || { githubOwner: 'meetvora1883', githubRepo: 'atl', serverName: 'Castle Hunt' };
+      async function loadRelease() {
+        const el = document.getElementById('webReleaseBody');
+        el.textContent = 'Fetching latest release from GitHub...';
+        try {
+          const r = await fetch(`https://api.github.com/repos/${encodeURIComponent(b.githubOwner)}/${encodeURIComponent(b.githubRepo)}/releases/latest`);
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const rel = await r.json();
+          const apk = (rel.assets || []).find(a => a.name && a.name.toLowerCase().endsWith('.apk'));
+          el.innerHTML = `
+            <div style="margin-bottom:10px;">
+              <strong>${rel.name || rel.tag_name}</strong>
+              <span class="badge" style="margin-left:8px;">${rel.tag_name}</span>
+            </div>
+            <pre style="white-space:pre-wrap;font-size:0.82rem;background:rgba(255,255,255,0.03);padding:10px;border-radius:8px;border:1px solid var(--glass-border);">${(rel.body || 'No release notes').replace(/</g, '&lt;')}</pre>
+            ${apk ? `<a href="${apk.browser_download_url}" class="btn btn-primary btn-sm" style="margin-top:12px;display:inline-flex;align-items:center;gap:6px;"><i class="bi bi-download"></i> Download ${apk.name} (${(apk.size / 1048576).toFixed(2)} MB)</a>` : '<p class="text-muted" style="margin-top:10px;">No APK asset attached yet.</p>'}
+          `;
+        } catch (err) {
+          el.textContent = 'Unable to fetch GitHub release: ' + err.message;
+        }
+      }
+
+      async function loadRelay() {
+        const el = document.getElementById('webRelayBody');
+        try {
+          const r = await fetch('/api/system/relay-status');
+          const d = await r.json();
+          el.innerHTML = `
+            <div style="display:grid;gap:8px;font-size:0.88rem;">
+              <div><strong>Status:</strong> <span style="color:${d.connected ? 'var(--accent-green)' : 'var(--accent-amber)'}">${d.status.toUpperCase()}</span></div>
+              <div><strong>Server Name:</strong> ${d.serverName}</div>
+              <div><strong>Relay URL:</strong> <code>${d.relayUrl}</code></div>
+              <div><strong>Mount:</strong> <code>${d.mount}</code></div>
+              <div><strong>Local Port:</strong> <code>${d.localPort}</code></div>
+              <div><strong>Requests Forwarded:</strong> ${d.requestsForwarded || 0}</div>
+              ${d.lastError ? `<div style="color:var(--danger);"><strong>Last Error:</strong> ${d.lastError}</div>` : ''}
+            </div>
+          `;
+        } catch (err) {
+          el.textContent = 'Relay status error: ' + err.message;
+        }
+      }
+
+      document.getElementById('webCheckReleaseBtn')?.addEventListener('click', loadRelease);
+      document.getElementById('webRefreshRelayBtn')?.addEventListener('click', loadRelay);
+      loadRelease();
+      loadRelay();
+    })();
+  </script>
+</body>
+</html>

@@ -102,11 +102,18 @@ function setAuthCookies(res, user, req, remember) {
       console.error('[Auth] IP location update failed for user', user.id, err)
     );
   }
+
+  return { accessToken, refreshToken: raw, sessionId: String(info.lastInsertRowid) };
 }
 
 // ── GET /auth/discord ──
 router.get('/discord', (req, res, next) => {
   res.cookie('remember_pref', req.query.remember === '1' ? '1' : '0', { ...COOKIE_BASE, maxAge: 10 * 60 * 1000 });
+  if (req.query.client === 'apk') {
+    res.cookie('apk_client', '1', { ...COOKIE_BASE, maxAge: 10 * 60 * 1000 });
+  } else {
+    res.clearCookie('apk_client', COOKIE_BASE);
+  }
   passport.authenticate('discord', { session: false })(req, res, next);
 });
 
@@ -134,17 +141,23 @@ router.get('/discord/callback', (req, res, next) => {
   })(req, res, next);
 }, (req, res) => {
   const remember = req.cookies.remember_pref === '1';
-  setAuthCookies(res, req.user, req, remember);
+  const isApk = req.cookies.apk_client === '1';
+  const issued = setAuthCookies(res, req.user, req, remember);
   res.clearCookie('remember_pref', COOKIE_BASE);
-  auditLog(req.user.id, 'login', 'user', req.user.id, { via: 'discord' }, req.ip);
+  res.clearCookie('apk_client', COOKIE_BASE);
+  auditLog(req.user.id, 'login', 'user', req.user.id, { via: isApk ? 'discord-apk' : 'discord' }, req.ip);
   consoleLog('auth', `${req.user.username} logged in`, { userId: req.user.id, ip: req.ip });
+  if (isApk) {
+    const deepLink = `castlehunt://auth?access_token=${encodeURIComponent(issued.accessToken)}&refresh_token=${encodeURIComponent(issued.refreshToken)}&session_id=${encodeURIComponent(issued.sessionId)}&username=${encodeURIComponent(req.user.username || '')}`;
+    return res.send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Returning to App</title><style>body{background:#050508;color:#f2efff;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:24px}.card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:28px;max-width:360px}a{display:inline-block;margin-top:16px;padding:12px 22px;border-radius:12px;background:#6366f1;color:#fff;text-decoration:none;font-weight:700}</style></head><body><div class="card"><h2>Login Successful</h2><p>Returning to ${process.env.SERVER_NAME || 'Castle Hunt'}...</p><a href="${deepLink}">Open App</a></div><script>window.location.href=${JSON.stringify(deepLink)};</script></body></html>`);
+  }
   res.redirect('/dashboard');
 });
 
 // ── POST /auth/refresh ──
 router.post('/refresh', (req, res) => {
-  const rawToken = req.cookies.refresh_token;
-  const sessionId = req.cookies.session_id;
+  const rawToken = req.cookies.refresh_token || req.headers['x-refresh-token'] || (req.body && req.body.refreshToken);
+  const sessionId = req.cookies.session_id || req.headers['x-session-id'] || (req.body && req.body.sessionId);
   if (!rawToken || !sessionId) {
     return res.status(401).json({ error: 'Missing refresh token', code: 'NO_TOKEN' });
   }
@@ -182,13 +195,21 @@ router.post('/refresh', (req, res) => {
 
   const payload = verifyAccessToken(accessToken).payload;
   const expiresIn = payload ? Math.max(0, payload.exp - Math.floor(Date.now() / 1000)) : null;
-  res.json({ ok: true, expiresIn });
+  res.json({
+    ok: true,
+    expiresIn,
+    accessToken,
+    refreshToken: raw,
+    sessionId: String(session.id),
+  });
 });
 
 // ── GET /auth/status ──
 router.get('/status', (req, res) => {
   try {
-    const token = req.cookies.access_token;
+    const authHdr = req.headers && req.headers.authorization;
+    const bearer = (typeof authHdr === 'string' && authHdr.startsWith('Bearer ')) ? authHdr.slice(7).trim() : null;
+    const token = bearer || req.cookies.access_token;
     let payload = null;
     let expired = false;
 

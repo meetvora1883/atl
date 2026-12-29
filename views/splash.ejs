@@ -7,12 +7,12 @@
   <%- include('partials/loading-screen') %>
   <div class="page">
     <nav class="splash-nav">
-      <div class="brand"><span class="dot"></span> Arise To Light</div>
+      <div class="brand"><span class="dot"></span> <%= typeof serverName !== 'undefined' ? serverName : 'Castle Hunt' %></div>
       <a href="<%= domain %>/auth/discord" class="btn btn-primary btn-sm">Login</a>
     </nav>
 
     <div class="splash-hero">
-      <div class="splash-eyebrow">Guild dashboard &amp; control room</div>
+      <div class="splash-eyebrow"><%= typeof serverTagline !== 'undefined' ? serverTagline : 'Tactical Command Center' %></div>
       <h1>Run your Discord server<br />like a premium SaaS application.</h1>
       <p>Analytics, moderation, events, bot management — all in one glassmorphic control panel. Designed for Discord admins and bot developers.</p>
 

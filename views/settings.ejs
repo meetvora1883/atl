@@ -204,7 +204,7 @@
                   <h4><%= t['settings.general'] || 'General Settings' %></h4>
                   <div class="setting-row">
                     <label><%= t['settings.dashboard_name'] || 'Dashboard Name' %></label>
-                    <input type="text" id="app-name" placeholder="HyperCity" />
+                    <input type="text" id="app-name" placeholder="<%= typeof serverName !== 'undefined' ? serverName : 'Castle Hunt' %>" />
                   </div>
                   <div class="setting-row">
                     <label><%= t['settings.default_language'] || 'Default Language' %></label>
@@ -468,9 +468,11 @@
 
       // ---- Apply dashboard name ----
       function applyAppName(name) {
+        const defaultName = (window.__APP_BRANDING__ && window.__APP_BRANDING__.serverName) || 'Castle Hunt';
+        const resolved = name || defaultName;
         const brandTexts = document.querySelectorAll('.sidebar-brand .brand-text');
-        brandTexts.forEach(el => { if (el) el.textContent = name || 'HyperCity'; });
-        if (name) document.title = name + ' Dashboard';
+        brandTexts.forEach(el => { if (el) el.textContent = resolved; });
+        if (resolved) document.title = 'Settings · ' + resolved;
       }
 
       // ---- Load settings ----
@@ -533,8 +535,9 @@
             ], data.global.dateFormat || 'MM/DD/YYYY', 'Select Date Format', false);
 
             // General
-            document.getElementById('app-name').value = globalSettings.appName || 'HyperCity';
-            applyAppName(globalSettings.appName);
+            const brandFallback = (window.__APP_BRANDING__ && window.__APP_BRANDING__.serverName) || 'Castle Hunt';
+            document.getElementById('app-name').value = globalSettings.appName || brandFallback;
+            applyAppName(globalSettings.appName || brandFallback);
 
             // Appearance
             document.getElementById('accent-color').value = globalSettings.accentColor || '#5865f2';
@@ -542,7 +545,7 @@
 
             // Maintenance
             document.getElementById('maintenance-mode').checked = globalSettings.maintenance_mode || false;
-            document.getElementById('maintenance-message').value = globalSettings.maintenance_message || 'HyperCity is undergoing scheduled maintenance.';
+            document.getElementById('maintenance-message').value = globalSettings.maintenance_message || `${brandFallback} is undergoing scheduled maintenance.`;
 
             // Security
             document.getElementById('rate-limiting').checked = globalSettings.rateLimiting || false;

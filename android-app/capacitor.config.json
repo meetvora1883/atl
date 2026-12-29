@@ -1,0 +1,20 @@
+{
+  "appId": "com.castlehunt.app",
+  "appName": "Castle Hunt",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#050508",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#050508"
+    }
+  }
+}

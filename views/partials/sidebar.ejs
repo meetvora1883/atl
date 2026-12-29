@@ -1,7 +1,7 @@
 <aside class="sidebar" id="sidebar">
   <div class="sidebar-brand">
     <span class="dot"></span>
-    <span class="brand-text"><%= t['app.name'] || 'Arise To Light' %></span>
+    <span class="brand-text"><%= typeof serverName !== 'undefined' ? serverName : (t['app.name'] || 'Castle Hunt') %></span>
   </div>
 
   <nav class="sidebar-nav">
@@ -67,6 +67,12 @@
     <a href="/settings" class="nav-item <%= active === 'settings' ? 'active' : '' %>">
       <i class="bi bi-gear"></i>
       <span><%= t['nav.settings'] || 'Settings' %></span>
+    </a>
+
+    <!-- Updates -->
+    <a href="/updates" class="nav-item <%= active === 'updates' ? 'active' : '' %>">
+      <i class="bi bi-cloud-arrow-down"></i>
+      <span><%= t['nav.updates'] || 'Updates' %></span>
     </a>
 
     <!-- Customize -->

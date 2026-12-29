@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Castle Hunt</string>
+    <string name="title_activity_main">Castle Hunt</string>
+    <string name="package_name">com.castlehunt.app</string>
+    <string name="custom_url_scheme">com.castlehunt.app</string>
+</resources>

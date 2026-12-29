@@ -26,6 +26,12 @@ function csrfProtection(req, res, next) {
     return next();
   }
 
+  // Native APK / API Bearer-token clients are immune to cookie CSRF
+  const authHdr = req.headers && req.headers.authorization;
+  if (typeof authHdr === 'string' && authHdr.startsWith('Bearer ')) {
+    return next();
+  }
+
   const provided = (req.body && req.body._csrf) || req.headers['x-csrf-token'];
   
   // ---- DEBUG LOGGING ----

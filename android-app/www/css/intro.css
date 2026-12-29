@@ -1,0 +1,192 @@
+/* android-app/www/css/intro.css — Cinematic Movie-Style Startup Intro */
+.ch-intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: #050508;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ch-intro-overlay.ch-intro-exit {
+  opacity: 0;
+  transform: scale(1.08);
+  pointer-events: none;
+}
+
+.ch-intro-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ch-intro-sweep {
+  position: absolute;
+  inset: -40%;
+  background: conic-gradient(
+    from 180deg at 50% 50%,
+    transparent 0deg,
+    rgba(99, 102, 241, 0.16) 45deg,
+    rgba(79, 209, 255, 0.12) 75deg,
+    transparent 120deg
+  );
+  filter: blur(48px);
+  animation: chIntroSweep 5.5s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes chIntroSweep {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.08); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+.ch-intro-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 45%, transparent 25%, rgba(5, 5, 8, 0.88) 85%);
+  pointer-events: none;
+}
+
+.ch-intro-center {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  padding: 0 24px;
+  max-width: 92vw;
+}
+
+.ch-intro-emblem {
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 22px;
+  border-radius: 22px;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(99, 102, 241, 0.4);
+  box-shadow: 0 0 42px rgba(99, 102, 241, 0.35), inset 0 0 18px rgba(79, 209, 255, 0.16);
+  display: grid;
+  place-items: center;
+  animation: chEmblemIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ch-intro-emblem img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 14px;
+}
+
+@keyframes chEmblemIn {
+  from { opacity: 0; transform: translateY(16px) scale(0.82); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.ch-intro-title {
+  position: relative;
+  font-family: 'Poppins', system-ui, sans-serif;
+  font-weight: 800;
+  font-size: clamp(1.75rem, 6.5vw, 3.1rem);
+  letter-spacing: 0.42em;
+  text-indent: 0.42em;
+  text-transform: uppercase;
+  color: #f8fafc;
+  text-shadow: 0 0 26px rgba(99, 102, 241, 0.55), 0 0 60px rgba(79, 209, 255, 0.22);
+  background: linear-gradient(110deg, #e2e8f0 0%, #ffffff 35%, #a5b4fc 50%, #ffffff 65%, #94a3b8 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: chTitleExpand 1.35s cubic-bezier(0.16, 1, 0.3, 1) both, chGlintSweep 2.4s ease-in-out 0.3s infinite;
+}
+
+@keyframes chTitleExpand {
+  from {
+    opacity: 0;
+    letter-spacing: 0.05em;
+    text-indent: 0.05em;
+    transform: translateY(12px) scale(0.95);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    letter-spacing: 0.28em;
+    text-indent: 0.28em;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes chGlintSweep {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.ch-intro-subtitle {
+  margin-top: 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: rgba(165, 180, 252, 0.8);
+  opacity: 0;
+  animation: chSubFade 0.9s ease 0.45s forwards;
+}
+
+@keyframes chSubFade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ch-intro-bootbar {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: max(28px, env(safe-area-inset-bottom, 28px));
+  z-index: 3;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.ch-intro-status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.74rem;
+  color: rgba(226, 232, 240, 0.85);
+  margin-bottom: 8px;
+}
+
+.ch-intro-progress-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.ch-intro-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--ch-primary, #6366f1), #4fd1ff);
+  box-shadow: 0 0 12px rgba(79, 209, 255, 0.65);
+  transition: width 0.28s ease;
+}
+
+.ch-intro-skip-hint {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: rgba(148, 163, 184, 0.55);
+}

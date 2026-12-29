@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#050508" />
+  <title>Castle Hunt</title>
+  <link rel="stylesheet" href="vendor/bootstrap-icons/bootstrap-icons.min.css" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <link rel="stylesheet" href="css/intro.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body class="ch-apk-body">
+  <!-- Cinematic Startup Intro Overlay -->
+  <div id="ch-intro-overlay" class="ch-intro-overlay" aria-label="Startup Animation">
+    <canvas id="ch-intro-canvas" class="ch-intro-canvas"></canvas>
+    <div class="ch-intro-sweep"></div>
+    <div class="ch-intro-vignette"></div>
+
+    <div class="ch-intro-center">
+      <div class="ch-intro-emblem">
+        <img src="assets/icons/icon-192x192.png" alt="" onerror="this.style.display='none'" />
+      </div>
+      <div id="ch-intro-title" class="ch-intro-title">CASTLE HUNT</div>
+      <div id="ch-intro-subtitle" class="ch-intro-subtitle">TACTICAL COMMAND CENTER</div>
+    </div>
+
+    <div class="ch-intro-bootbar">
+      <div class="ch-intro-status-row">
+        <span id="ch-intro-status">Loading Local DB...</span>
+        <span id="ch-intro-pct">15%</span>
+      </div>
+      <div class="ch-intro-progress-track">
+        <div id="ch-intro-progress-fill" class="ch-intro-progress-fill" style="width: 15%"></div>
+      </div>
+      <div class="ch-intro-skip-hint">Tap anywhere to skip</div>
+    </div>
+  </div>
+
+  <!-- First-Time / Switch Server Setup Screen -->
+  <div id="ch-setup-screen" class="ch-setup-screen hidden">
+    <div class="ch-setup-card glass-strong">
+      <div class="ch-setup-logo">
+        <img src="assets/icons/icon-192x192.png" alt="Logo" />
+      </div>
+      <h1 class="ch-setup-heading">Connect to Command Server</h1>
+      <p class="ch-setup-sub">Enter your self-hosted Server or Relay URL. All UI stays local; only encrypted JSON &amp; delta sync travel over the network.</p>
+
+      <div class="ch-field-group">
+        <label for="ch-setup-url">Server / Relay URL</label>
+        <div class="ch-input-row">
+          <input id="ch-setup-url" type="url" inputmode="url" autocomplete="off" placeholder="http://144.217.64.5:9339" />
+          <button id="ch-setup-paste" type="button" class="btn btn-ghost btn-sm" title="Paste URL">
+            <i class="bi bi-clipboard"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="ch-preset-row">
+        <button type="button" class="ch-chip" data-preset="http://144.217.64.5:9339">Relay Default</button>
+        <button type="button" class="ch-chip" data-preset="http://192.168.1.100:3227">LAN :3227</button>
+        <button type="button" class="ch-chip" data-preset="http://10.0.2.2:3227">Emulator</button>
+      </div>
+
+      <div id="ch-setup-result" class="ch-setup-result hidden"></div>
+
+      <div class="ch-setup-actions">
+        <button id="ch-setup-test" type="button" class="btn btn-ghost">
+          <i class="bi bi-wifi"></i> Test Connection
+        </button>
+        <button id="ch-setup-save" type="button" class="btn btn-primary" disabled>
+          <i class="bi bi-check2-circle"></i> Save &amp; Launch
+        </button>
+      </div>
+      <button id="ch-setup-cancel" type="button" class="btn btn-ghost btn-sm ch-setup-cancel hidden">
+        Cancel &amp; Return
+      </button>
+    </div>
+  </div>
+
+  <!-- Offline-First Main App Shell -->
+  <div id="ch-app" class="ch-app hidden">
+    <!-- Top Header -->
+    <header class="ch-topbar">
+      <button id="ch-menu-btn" class="ch-icon-btn" aria-label="Menu">
+        <i class="bi bi-list"></i>
+      </button>
+      <div class="ch-brand-cluster">
+        <span class="ch-brand-dot" id="ch-net-dot"></span>
+        <div>
+          <div class="ch-brand-name" id="ch-header-brand">Castle Hunt</div>
+          <div class="ch-brand-meta" id="ch-header-meta">Offline-First</div>
+        </div>
+      </div>
+      <div class="ch-topbar-actions">
+        <button id="ch-sync-pill" class="ch-sync-pill" title="Sync Status">
+          <i class="bi bi-arrow-repeat"></i>
+          <span id="ch-sync-pill-txt">Sync</span>
+        </button>
+        <button id="ch-auth-btn" class="ch-user-pill" title="Account">
+          <i class="bi bi-person-circle"></i>
+          <span id="ch-auth-label">Login</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Slide-out Drawer -->
+    <div id="ch-drawer-backdrop" class="ch-drawer-backdrop"></div>
+    <aside id="ch-drawer" class="ch-drawer">
+      <div class="ch-drawer-header">
+        <img src="assets/icons/icon-192x192.png" class="ch-drawer-logo" alt="" />
+        <div>
+          <div class="ch-drawer-title" id="ch-drawer-brand">Castle Hunt</div>
+          <div class="ch-drawer-sub" id="ch-drawer-tagline">Tactical Command Center</div>
+        </div>
+      </div>
+      <nav class="ch-drawer-nav">
+        <button class="ch-nav-link active" data-route="dashboard"><i class="bi bi-speedometer2"></i><span>Dashboard</span></button>
+        <button class="ch-nav-link" data-route="warboard"><i class="bi bi-map"></i><span>Warboard</span></button>
+        <button class="ch-nav-link" data-route="flag_calls"><i class="bi bi-flag"></i><span>Flag Calls</span></button>
+        <button class="ch-nav-link" data-route="attack_plans"><i class="bi bi-crosshair"></i><span>Attack Plans</span></button>
+        <button class="ch-nav-link" data-route="members"><i class="bi bi-people"></i><span>Members</span></button>
+        <div class="ch-nav-sep"></div>
+        <button class="ch-nav-link" data-route="updates"><i class="bi bi-cloud-arrow-down"></i><span>Updates &amp; DB</span></button>
+        <button class="ch-nav-link" data-route="settings"><i class="bi bi-gear"></i><span>Settings</span></button>
+      </nav>
+      <div class="ch-drawer-footer">
+        <div id="ch-drawer-ver" class="ch-drawer-ver">v1.0.0</div>
+      </div>
+    </aside>
+
+    <!-- Main Scrollable Content -->
+    <main id="ch-main" class="ch-main">
+      <!-- Auth prompt banner when server needs Discord login -->
+      <div id="ch-auth-banner" class="ch-auth-banner hidden">
+        <div>
+          <strong>Sign in for Live Sync</strong>
+          <div class="ch-muted">Offline cache is active. Sign in with Discord to push &amp; sync live data.</div>
+        </div>
+        <button id="ch-banner-login-btn" class="btn btn-primary btn-sm">
+          <i class="bi bi-discord"></i> Login
+        </button>
+      </div>
+
+      <section id="view-dashboard" class="ch-view active"></section>
+      <section id="view-warboard" class="ch-view"></section>
+      <section id="view-flag_calls" class="ch-view"></section>
+      <section id="view-attack_plans" class="ch-view"></section>
+      <section id="view-members" class="ch-view"></section>
+      <section id="view-updates" class="ch-view"></section>
+      <section id="view-settings" class="ch-view"></section>
+    </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="ch-bottom-nav" aria-label="Bottom Navigation">
+      <button class="ch-tab-btn active" data-route="dashboard"><i class="bi bi-speedometer2"></i><span>Home</span></button>
+      <button class="ch-tab-btn" data-route="warboard"><i class="bi bi-map"></i><span>Warboard</span></button>
+      <button class="ch-tab-btn" data-route="flag_calls"><i class="bi bi-flag"></i><span>Flags</span></button>
+      <button class="ch-tab-btn" data-route="attack_plans"><i class="bi bi-crosshair"></i><span>Plans</span></button>
+      <button class="ch-tab-btn" data-route="updates"><i class="bi bi-cloud-arrow-down"></i><span>Updates</span></button>
+    </nav>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="ch-toast-root" class="ch-toast-root"></div>
+
+  <!-- Local Bundled Scripts (Zero Network Fetch) -->
+  <script src="vendor/dexie.min.js"></script>
+  <script src="js/db-client.js"></script>
+  <script src="js/intro-engine.js"></script>
+  <script src="js/syncManager.js"></script>
+  <script src="js/setup-screen.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

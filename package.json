@@ -1,7 +1,7 @@
 {
-  "name": "hypercity-dashboard",
+  "name": "castle-hunt-dashboard",
   "version": "1.0.0",
-  "description": "HyperCity Dashboard - Node.js + Express dashboard with Discord OAuth login",
+  "description": "Castle Hunt - White-Label Tactical Command Center & Android APK Ecosystem",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -13,7 +13,7 @@
     "@babel/traverse": "^7.24.0",
     "archiver": "^7.0.1",
     "axios": "^1.6.0",
-    "better-sqlite3": "^11.3.0",
+    "better-sqlite3": "^13.2.0",
     "chalk": "^4.1.0",
     "compression": "^1.8.2",
     "connect-sqlite3": "^0.9.15",
@@ -22,6 +22,7 @@
     "cron-parser": "^4.9.0",
     "cronstrue": "^2.50.0",
     "csv-parse": "^5.5.6",
+    "dexie": "^4.4.7",
     "discord.js": "^14.27.0",
     "dotenv": "^16.4.5",
     "ejs": "^3.1.10",
@@ -39,7 +40,8 @@
     "sharp": "^0.33.5",
     "socket.io": "^4.7.5",
     "ua-parser-js": "^1.0.38",
-    "uuid": "^9.0.1"
+    "uuid": "^9.0.1",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "nodemon": "^3.1.4"

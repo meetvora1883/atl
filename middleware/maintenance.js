@@ -44,9 +44,10 @@ function maintenanceCheck(req, res, next) {
       return next();
     }
 
+    const brand = process.env.SERVER_NAME || 'Castle Hunt';
     // Render maintenance page for all other users
     return res.status(503).render('maintenance', {
-      message: settings.maintenance_message || 'HyperCity is undergoing scheduled maintenance. Please check back soon.'
+      message: settings.maintenance_message || `${brand} is undergoing scheduled maintenance. Please check back soon.`
     });
   }
 
