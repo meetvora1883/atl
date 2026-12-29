@@ -9,7 +9,7 @@ const express = require('express');
 const compression = require('compression');
 const cookieParser = require('cookie-parser');
 const session = require('express-session');
-const SQLiteStore = require('connect-sqlite3')(session);
+const SQLiteStore = require('./db/session-store')(session);
 const { Server } = require('socket.io');
 const { Client, GatewayIntentBits, Collection } = require('discord.js');
 
