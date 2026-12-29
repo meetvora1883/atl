@@ -8,7 +8,7 @@
   <div class="page">
     <nav class="splash-nav">
       <div class="brand"><span class="dot"></span> <%= typeof serverName !== 'undefined' ? serverName : 'Castle Hunt' %></div>
-      <a href="<%= domain %>/auth/discord" class="btn btn-primary btn-sm">Login</a>
+      <a href="<%= typeof basePath !== 'undefined' ? basePath : '' %>/auth/discord" class="btn btn-primary btn-sm">Login</a>
     </nav>
 
     <div class="splash-hero">
@@ -27,7 +27,7 @@
         </div>
       <% } %>
 
-      <form id="login-form" action="<%= domain %>/auth/discord" method="GET" style="display: flex; flex-direction: column; gap: 14px; align-items: center;">
+      <form id="login-form" action="<%= typeof basePath !== 'undefined' ? basePath : '' %>/auth/discord" method="GET" style="display: flex; flex-direction: column; gap: 14px; align-items: center;">
         <button type="submit" class="btn btn-primary" style="width: 100%; max-width: 280px;">
           <i class="bi bi-discord"></i> Login with Discord
         </button>

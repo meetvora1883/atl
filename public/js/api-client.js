@@ -17,9 +17,18 @@
 (function (window) {
   let refreshPromise = null;
 
+  function withBase(url) {
+    const base = window.__BASE_PATH__ || '';
+    if (!base || typeof url !== 'string') return url;
+    if (url.startsWith('/') && !url.startsWith('//') && url !== base && !url.startsWith(base + '/')) {
+      return base + url;
+    }
+    return url;
+  }
+
   function doRefresh(csrfToken) {
     if (!refreshPromise) {
-      refreshPromise = fetch('/auth/refresh', {
+      refreshPromise = fetch(withBase('/auth/refresh'), {
         method: 'POST',
         headers: { 'x-csrf-token': csrfToken },
       })
@@ -34,16 +43,20 @@
   }
 
   function goToLogin() {
-    if (!window.location.pathname.startsWith('/') || window.location.pathname === '/') return;
-    window.location.href = '/?sessionExpired=1';
+    const base = window.__BASE_PATH__ || '';
+    const p = window.location.pathname;
+    const rel = base && p.startsWith(base) ? (p.slice(base.length) || '/') : p;
+    if (!rel.startsWith('/') || rel === '/' || window.__USER_LOGGED_IN__ === false) return;
+    window.location.href = base + '/?sessionExpired=1';
   }
 
   async function apiFetch(url, options = {}) {
     const csrfToken = window.__CSRF_TOKEN__ || '';
     const opts = { ...options };
     opts.headers = { ...(options.headers || {}), 'x-csrf-token': csrfToken };
+    const targetUrl = withBase(url);
 
-    let res = await fetch(url, opts);
+    let res = await fetch(targetUrl, opts);
 
     if (res.status === 401) {
       let body = null;
@@ -53,7 +66,7 @@
       if (code === 'TOKEN_EXPIRED') {
         const refreshed = await doRefresh(csrfToken);
         if (refreshed) {
-          res = await fetch(url, opts);
+          res = await fetch(targetUrl, opts);
           if (res.status !== 401) return res;
         }
       }

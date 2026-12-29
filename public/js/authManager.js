@@ -47,12 +47,21 @@
   }
   window.__AUTH_MANAGER_INITIALIZED__ = true;
 
+  const BASE_PATH = window.__BASE_PATH__ || '';
+  function withBase(u) {
+    if (!BASE_PATH || typeof u !== 'string') return u;
+    if (u.startsWith('/') && !u.startsWith('//') && u !== BASE_PATH && !u.startsWith(BASE_PATH + '/')) {
+      return BASE_PATH + u;
+    }
+    return u;
+  }
+
   // ----- Configuration ------------------------------------------------------
   const CONFIG = Object.freeze({
     REFRESH_INTERVAL: 12 * 60 * 1000,        // 12 minutes (fallback only)
-    REFRESH_URL: '/auth/refresh',
-    STATUS_URL: '/auth/status',
-    SESSION_EXPIRED_URL: '/?sessionExpired=1',
+    REFRESH_URL: withBase('/auth/refresh'),
+    STATUS_URL: withBase('/auth/status'),
+    SESSION_EXPIRED_URL: withBase('/?sessionExpired=1'),
     REFRESH_TIMEOUT: 15000,                  // 15 seconds
     STATUS_TIMEOUT: 8000,                    // 8 seconds
     MAX_REFRESH_FAILURES: 3,
@@ -129,7 +138,10 @@
 
   // Helper to determine if the current page is public (no session needed)
   function isPublicPage() {
-    const path = window.location.pathname;
+    let path = window.location.pathname || '/';
+    if (BASE_PATH && (path === BASE_PATH || path.startsWith(BASE_PATH + '/'))) {
+      path = path.slice(BASE_PATH.length) || '/';
+    }
     return (
       path === '/' ||
       path.startsWith('/auth/') ||
@@ -456,6 +468,9 @@
       const ignoredSchemes = ['data:', 'blob:', 'about:'];
       if (ignoredSchemes.some(scheme => rawUrl.startsWith(scheme))) {
         return originalFetch(input, options);
+      }
+      if (BASE_PATH && rawUrl.startsWith('/') && !rawUrl.startsWith('//')) {
+        input = withBase(rawUrl);
       }
     }
 

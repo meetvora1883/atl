@@ -75,7 +75,7 @@
   }
 
   async function loadNotifications() {
-    if (!window.apiFetch) return;
+    if (!window.apiFetch || window.__USER_LOGGED_IN__ === false) return;
     try {
       const res = await window.apiFetch('/api/notifications');
       if (!res.ok) return;
@@ -161,17 +161,19 @@
   const cmdkResults = document.getElementById('cmdk-results');
   const cmdkTrigger = document.getElementById('cmdk-trigger');
 
+  const BASE_PATH = window.__BASE_PATH__ || '';
   const PAGES = [
-    { label: 'Dashboard', icon: 'bi-speedometer2', href: '/dashboard' },
-    { label: 'Members', icon: 'bi-people', href: '/members' },
-    { label: 'Analytics', icon: 'bi-bar-chart-line', href: '/analytics' },
-    { label: 'Bot Manager', icon: 'bi-robot', href: '/bot' },
-    { label: 'Moderation', icon: 'bi-shield-exclamation', href: '/moderation' },
-    { label: 'Events', icon: 'bi-calendar-event', href: '/events' },
-    { label: 'Settings', icon: 'bi-gear', href: '/settings' },
-    { label: 'Profile', icon: 'bi-person', href: '/profile' },
-    { label: 'Active Sessions', icon: 'bi-laptop', href: '/sessions' },
-    { label: 'Owner Panel', icon: 'bi-award', href: '/owner' },
+    { label: 'Dashboard', icon: 'bi-speedometer2', href: BASE_PATH + '/dashboard' },
+    { label: 'Members', icon: 'bi-people', href: BASE_PATH + '/members' },
+    { label: 'Analytics', icon: 'bi-bar-chart-line', href: BASE_PATH + '/analytics' },
+    { label: 'Bot Manager', icon: 'bi-robot', href: BASE_PATH + '/bot' },
+    { label: 'Moderation', icon: 'bi-shield-exclamation', href: BASE_PATH + '/moderation' },
+    { label: 'Events', icon: 'bi-calendar-event', href: BASE_PATH + '/events' },
+    { label: 'Updates', icon: 'bi-cloud-arrow-down', href: BASE_PATH + '/updates' },
+    { label: 'Settings', icon: 'bi-gear', href: BASE_PATH + '/settings' },
+    { label: 'Profile', icon: 'bi-person', href: BASE_PATH + '/profile' },
+    { label: 'Active Sessions', icon: 'bi-laptop', href: BASE_PATH + '/sessions' },
+    { label: 'Owner Panel', icon: 'bi-award', href: BASE_PATH + '/owner' },
   ];
 
   function renderCmdkResults(query) {
@@ -211,8 +213,8 @@
   });
 
   // ---------- Live updates via Socket.IO ----------
-  if (typeof io !== 'undefined') {
-    const socket = io();
+  if (typeof io !== 'undefined' && window.__USER_LOGGED_IN__ !== false) {
+    const socket = io({ path: BASE_PATH + '/socket.io/' });
     socket.on('notification', (payload) => {
       window.showToast(payload.type || 'info', payload.title, payload.message);
       loadNotifications();

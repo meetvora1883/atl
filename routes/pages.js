@@ -26,7 +26,8 @@ function safeGet(stmt, ...params) {
 
 // ---- Public splash ----
 router.get('/', (req, res) => {
-  if (req.user) return res.redirect('/dashboard');
+  const base = res.locals.basePath || '';
+  if (req.user) return res.redirect(`${base}/dashboard`);
   res.render('splash', { domain: DOMAIN, loginFailed: req.query.login === 'failed', sessionExpired: req.query.sessionExpired === '1' });
 });
 

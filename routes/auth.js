@@ -124,7 +124,8 @@ router.get('/discord/callback', (req, res, next) => {
     const error = req.query.error || 'missing_code';
     console.error('[Discord OAuth] Missing code. Query:', req.query);
     recordFailedLogin.run(null, `oauth_${error}`, req.ip);
-    return res.redirect('/?login=failed&reason=' + encodeURIComponent(error));
+    const base = res.locals.basePath || '';
+    return res.redirect(`${base}/?login=failed&reason=` + encodeURIComponent(error));
   }
 
   passport.authenticate('discord', { session: false }, (err, user) => {
@@ -134,7 +135,8 @@ router.get('/discord/callback', (req, res, next) => {
       if (err) console.error(err);
       recordFailedLogin.run(null, reason, req.ip);
       consoleLog('auth', 'Discord OAuth login failed', { ip: req.ip, reason });
-      return res.redirect('/?login=failed');
+      const base = res.locals.basePath || '';
+      return res.redirect(`${base}/?login=failed`);
     }
     req.user = user;
     next();
@@ -151,7 +153,8 @@ router.get('/discord/callback', (req, res, next) => {
     const deepLink = `castlehunt://auth?access_token=${encodeURIComponent(issued.accessToken)}&refresh_token=${encodeURIComponent(issued.refreshToken)}&session_id=${encodeURIComponent(issued.sessionId)}&username=${encodeURIComponent(req.user.username || '')}`;
     return res.send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Returning to App</title><style>body{background:#050508;color:#f2efff;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:24px}.card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:28px;max-width:360px}a{display:inline-block;margin-top:16px;padding:12px 22px;border-radius:12px;background:#6366f1;color:#fff;text-decoration:none;font-weight:700}</style></head><body><div class="card"><h2>Login Successful</h2><p>Returning to ${process.env.SERVER_NAME || 'Castle Hunt'}...</p><a href="${deepLink}">Open App</a></div><script>window.location.href=${JSON.stringify(deepLink)};</script></body></html>`);
   }
-  res.redirect('/dashboard');
+  const base = res.locals.basePath || '';
+  res.redirect(`${base}/dashboard`);
 });
 
 // ── POST /auth/refresh ──
@@ -277,7 +280,8 @@ router.post('/logout', (req, res) => {
   res.clearCookie('access_token', COOKIE_BASE);
   res.clearCookie('refresh_token', COOKIE_BASE);
   res.clearCookie('session_id', COOKIE_BASE);
-  res.redirect('/');
+  const base = res.locals.basePath || '';
+  res.redirect(`${base}/`);
 });
 
 module.exports = router;

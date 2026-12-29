@@ -137,7 +137,7 @@ if (
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
-// ── Dynamic White-Label Branding (driven by .env) ──
+// ── Dynamic White-Label Branding & Relay Mount Base Path ──
 app.use((req, res, next) => {
   const serverName = (process.env.SERVER_NAME || 'Castle Hunt').trim();
   const serverTagline = (process.env.SERVER_TAGLINE || 'Tactical Command Center').trim();
@@ -145,11 +145,15 @@ app.use((req, res, next) => {
   const githubOwner = (process.env.GITHUB_OWNER || 'meetvora1883').trim();
   const githubRepo = (process.env.GITHUB_REPO || 'atl').trim();
 
+  const rawMount = (req.headers['x-relay-mount'] || '').trim();
+  const basePath = rawMount && rawMount !== '/' ? '/' + rawMount.replace(/^\/+|\/+$/g, '') : '';
+
   res.locals.serverName = serverName;
   res.locals.serverTagline = serverTagline;
   res.locals.primaryColor = primaryColor;
   res.locals.githubOwner = githubOwner;
   res.locals.githubRepo = githubRepo;
+  res.locals.basePath = basePath;
   next();
 });
 

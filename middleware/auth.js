@@ -94,7 +94,8 @@ function requireAuth(req, res, next) {
       if (req.originalUrl.startsWith('/api/')) {
         return res.status(401).json({ error: 'Not authenticated', code });
       }
-      return res.redirect(code === 'BANNED' ? '/?banned=1' : '/?authRequired=1');
+      const base = res.locals.basePath || '';
+      return res.redirect(code === 'BANNED' ? `${base}/?banned=1` : `${base}/?authRequired=1`);
     }
   }
   next();

@@ -1,3 +1,4 @@
+<% const bp = typeof basePath !== 'undefined' ? basePath : ''; %>
 <aside class="sidebar" id="sidebar">
   <div class="sidebar-brand">
     <span class="dot"></span>
@@ -6,14 +7,14 @@
 
   <nav class="sidebar-nav">
     <!-- Dashboard -->
-    <a href="/dashboard" class="nav-item <%= active === 'dashboard' ? 'active' : '' %>">
+    <a href="<%= bp %>/dashboard" class="nav-item <%= active === 'dashboard' ? 'active' : '' %>">
       <i class="bi bi-speedometer2"></i>
       <span><%= t['nav.dashboard'] || 'Dashboard' %></span>
     </a>
 
     <!-- Members -->
     <% if (user?.permissions?.includes('manage_users')) { %>
-      <a href="/members" class="nav-item <%= active === 'members' ? 'active' : '' %>">
+      <a href="<%= bp %>/members" class="nav-item <%= active === 'members' ? 'active' : '' %>">
         <i class="bi bi-people"></i>
         <span><%= t['nav.members'] || 'Members' %></span>
       </a>
@@ -21,7 +22,7 @@
 
     <!-- Analytics -->
     <% if (user?.permissions?.includes('view_analytics')) { %>
-      <a href="/analytics" class="nav-item <%= active === 'analytics' ? 'active' : '' %>">
+      <a href="<%= bp %>/analytics" class="nav-item <%= active === 'analytics' ? 'active' : '' %>">
         <i class="bi bi-bar-chart-line"></i>
         <span><%= t['nav.analytics'] || 'Analytics' %></span>
       </a>
@@ -29,7 +30,7 @@
 
     <!-- Bot Manager -->
     <% if (user?.permissions?.includes('manage_bot')) { %>
-      <a href="/bot" class="nav-item <%= active === 'bot' ? 'active' : '' %>">
+      <a href="<%= bp %>/bot" class="nav-item <%= active === 'bot' ? 'active' : '' %>">
         <i class="bi bi-robot"></i>
         <span><%= t['nav.bot'] || 'Bot Manager' %></span>
       </a>
@@ -37,7 +38,7 @@
 
     <!-- Moderation -->
     <% if (user?.permissions?.includes('moderate_members')) { %>
-      <a href="/moderation" class="nav-item <%= active === 'moderation' ? 'active' : '' %>">
+      <a href="<%= bp %>/moderation" class="nav-item <%= active === 'moderation' ? 'active' : '' %>">
         <i class="bi bi-shield-exclamation"></i>
         <span><%= t['nav.moderation'] || 'Moderation' %></span>
       </a>
@@ -45,7 +46,7 @@
 
     <!-- Events -->
     <% if (user?.permissions?.includes('manage_events')) { %>
-      <a href="/events" class="nav-item <%= active === 'events' ? 'active' : '' %>">
+      <a href="<%= bp %>/events" class="nav-item <%= active === 'events' ? 'active' : '' %>">
         <i class="bi bi-calendar-event"></i>
         <span><%= t['nav.events'] || 'Events' %></span>
       </a>
@@ -55,7 +56,7 @@
     
     <!-- My Hero Images -->
 <% if (user?.permissions?.includes('view_my_hero_images')) { %>
-  <a href="/my-hero-images" class="nav-item <%= active === 'my-hero-images' ? 'active' : '' %>">
+  <a href="<%= bp %>/my-hero-images" class="nav-item <%= active === 'my-hero-images' ? 'active' : '' %>">
     <i class="bi bi-images"></i>
     <span>My Hero Images</span>
   </a>
@@ -64,19 +65,19 @@
 
 
     <!-- Settings -->
-    <a href="/settings" class="nav-item <%= active === 'settings' ? 'active' : '' %>">
+    <a href="<%= bp %>/settings" class="nav-item <%= active === 'settings' ? 'active' : '' %>">
       <i class="bi bi-gear"></i>
       <span><%= t['nav.settings'] || 'Settings' %></span>
     </a>
 
     <!-- Updates -->
-    <a href="/updates" class="nav-item <%= active === 'updates' ? 'active' : '' %>">
+    <a href="<%= bp %>/updates" class="nav-item <%= active === 'updates' ? 'active' : '' %>">
       <i class="bi bi-cloud-arrow-down"></i>
       <span><%= t['nav.updates'] || 'Updates' %></span>
     </a>
 
     <!-- Customize -->
-    <a href="/widgets" class="nav-item <%= active === 'widgets' ? 'active' : '' %>">
+    <a href="<%= bp %>/widgets" class="nav-item <%= active === 'widgets' ? 'active' : '' %>">
       <i class="bi bi-layout-sidebar"></i>
       <span><%= t['nav.customize'] || 'Customize' %></span>
     </a>
@@ -85,7 +86,7 @@
 
     <!-- Roles -->
     <% if (user?.permissions?.includes('manage_roles')) { %>
-      <a href="/roles" class="nav-item <%= active === 'roles' ? 'active' : '' %>">
+      <a href="<%= bp %>/roles" class="nav-item <%= active === 'roles' ? 'active' : '' %>">
         <i class="bi bi-shield-lock"></i>
         <span><%= t['nav.roles'] || 'Roles' %></span>
       </a>
@@ -93,7 +94,7 @@
 
     <!-- Users -->
     <% if (user?.permissions?.includes('manage_users')) { %>
-      <a href="/users" class="nav-item <%= active === 'users' ? 'active' : '' %>">
+      <a href="<%= bp %>/users" class="nav-item <%= active === 'users' ? 'active' : '' %>">
         <i class="bi bi-person-check"></i>
         <span><%= t['nav.users'] || 'Users' %></span>
       </a>
@@ -101,7 +102,7 @@
 
     <!-- Language Manager -->
     <% if (user?.permissions?.includes('manage_translations')) { %>
-      <a href="/languages" class="nav-item <%= active === 'languages' ? 'active' : '' %>">
+      <a href="<%= bp %>/languages" class="nav-item <%= active === 'languages' ? 'active' : '' %>">
         <i class="bi bi-translate"></i>
         <span><%= t['nav.languages'] || 'Language Manager' %></span>
       </a>
@@ -109,7 +110,7 @@
 
     <!-- Warboard -->
     <% if (user?.permissions?.includes('view_warboard')) { %>
-      <a href="/warboard" class="nav-item <%= active === 'warboard' ? 'active' : '' %>">
+      <a href="<%= bp %>/warboard" class="nav-item <%= active === 'warboard' ? 'active' : '' %>">
         <i class="bi bi-map"></i>
         <span><%= t['nav.warboard'] || 'Warboard' %></span>
       </a>
@@ -117,7 +118,7 @@
 
     <!-- ====== NEW: Flag Calls ====== -->
     <% if (user?.permissions?.includes('view_flag_calls')) { %>
-      <a href="/flag-calls" class="nav-item <%= active === 'flag_calls' ? 'active' : '' %>">
+      <a href="<%= bp %>/flag-calls" class="nav-item <%= active === 'flag_calls' ? 'active' : '' %>">
         <i class="bi bi-flag"></i>
         <span>Flag Calls</span>
       </a>
@@ -125,7 +126,7 @@
 
     <!-- ====== Attack Planning ====== -->
     <% if (user?.permissions?.includes('view_attack_plans')) { %>
-      <a href="/attack-plans" class="nav-item <%= active === 'attack-plans' ? 'active' : '' %>">
+      <a href="<%= bp %>/attack-plans" class="nav-item <%= active === 'attack-plans' ? 'active' : '' %>">
         <i class="bi bi-crosshair"></i>
         <span>Attack Planning</span>
       </a>
@@ -133,7 +134,7 @@
 
     <!-- Console -->
     <% if (user?.permissions?.includes('console_access')) { %>
-      <a href="/console" class="nav-item <%= active === 'console' ? 'active' : '' %>">
+      <a href="<%= bp %>/console" class="nav-item <%= active === 'console' ? 'active' : '' %>">
         <i class="bi bi-terminal"></i>
         <span><%= t['nav.console'] || 'Console' %></span>
       </a>
@@ -141,7 +142,7 @@
 
     <!-- Owner Panel -->
     <% if (user && (user.isOwner || user.permissions?.includes('owner_panel') || user.roles?.includes('owner'))) { %>
-      <a href="/owner" class="nav-item nav-item-owner <%= active === 'owner' ? 'active' : '' %>">
+      <a href="<%= bp %>/owner" class="nav-item nav-item-owner <%= active === 'owner' ? 'active' : '' %>">
         <i class="bi bi-award"></i>
         <span><%= t['nav.owner'] || 'Owner Panel' %></span>
       </a>

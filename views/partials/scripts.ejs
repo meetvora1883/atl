@@ -1,5 +1,8 @@
 <!-- CSRF token – fallback if head didn't set it -->
 <script>
+  if (typeof window.__BASE_PATH__ === 'undefined') {
+    window.__BASE_PATH__ = <%- JSON.stringify(typeof basePath !== 'undefined' ? basePath : '') %>;
+  }
   if (typeof window.__CSRF_TOKEN__ === 'undefined') {
     window.__CSRF_TOKEN__ = "<%= csrfToken %>";
   }
@@ -7,28 +10,29 @@
   // Always set login status
   window.__USER_LOGGED_IN__ = <%= !!user %>;
 </script>
+<% const bp = typeof basePath !== 'undefined' ? basePath : ''; %>
 
 <!-- ===== Authentication Manager ===== -->
-<script src="/js/authManager.js"></script>
+<script src="<%= bp %>/js/authManager.js"></script>
 
 
 <!-- Socket.IO client -->
-<script src="/socket.io/socket.io.js"></script>
+<script src="<%= bp %>/socket.io/socket.io.js"></script>
 
 <!-- API client -->
-<script src="/js/api-client.js"></script>
+<script src="<%= bp %>/js/api-client.js"></script>
 
 <!-- App shell -->
-<script src="/js/app-shell.js"></script>
+<script src="<%= bp %>/js/app-shell.js"></script>
 
 <!-- Ripple effect -->
-<script src="/js/ripple.js" defer></script>
+<script src="<%= bp %>/js/ripple.js" defer></script>
 
 <!-- Global Searchable Dropdown -->
-<script src="/js/dropdown.js" defer></script>
+<script src="<%= bp %>/js/dropdown.js" defer></script>
 
 <!-- PWA support (replaces old SW registration) -->
-<script src="/js/pwa.js" defer></script>
+<script src="<%= bp %>/js/pwa.js" defer></script>
 
 <!-- ===== Global date/time formatter with custom date format ===== -->
 <script>

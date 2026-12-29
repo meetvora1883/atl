@@ -15,7 +15,8 @@ function getBrandName() {
 // ---------- Service Worker ----------
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' })
+    const swUrl = (window.__BASE_PATH__ || '') + '/service-worker.js';
+    navigator.serviceWorker.register(swUrl, { updateViaCache: 'none' })
       .then(reg => {
         console.log('[PWA] SW registered');
         
